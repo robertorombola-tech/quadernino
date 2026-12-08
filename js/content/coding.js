@@ -97,7 +97,7 @@
     <div class="ex"><span>3 → = 3 quadretti a destra</span><span>2 ↑ = 2 quadretti in su</span></div>
     <p>4. La freccia storta ↗ vuol dire <b>in diagonale</b>: da un angolo all'altro del quadretto.</p>
     <p>5. Alla fine torni al pallino: il disegno è chiuso! Che cosa sarà?</p>
-    <div class="tip">Tocca le frecce per muovere la matita. Ogni tocco è un quadretto.</div>`;
+    <div class="tip">Appoggia il dito sulla matita e trascinalo lungo le righe dei quadretti. Se preferisci, scegli «Con le frecce»: ogni tocco è un quadretto.</div>`;
 
   subject({
     id: 'coding', name: 'Coding', emoji: '🤖', color: '#D6409F', soft: '#FCE5F2',

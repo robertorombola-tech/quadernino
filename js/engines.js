@@ -730,14 +730,19 @@ Engines.dettato = function (root, d, api) {
   let si = 0, done = 0, units = 0, mistakes = 0, finished = false;
   let px = ox, py = oy;
   const pts = [[px, py]];
+  const S = Store.d.settings;
+  let mode = S.dgMode === 'frecce' ? 'frecce' : 'dito';
 
   root.innerHTML = '';
   const el = U.h(`<div class="dg">
+      <div class="seg dg-mode" role="group" aria-label="Come vuoi disegnare">
+        <button class="tool" data-m="dito">☝️ Col dito</button>
+        <button class="tool" data-m="frecce">⬆️ Con le frecce</button>
+      </div>
       <div class="dg-cards">${steps.map((s, i) => `<div class="dg-card" data-i="${i}"><small>${i + 1}</small><b>${s.n}</b>${arrowSVG(s.k)}</div>`).join('')}</div>
       <div class="dg-main">
-        <div class="dg-sheet"><svg class="dg-grid" viewBox="-2 -2 ${W * C + 4} ${H * C + 4}"></svg></div>
+        <div class="dg-sheet"><svg class="dg-grid" viewBox="-2 -2 ${W * C + 4} ${H * C + 4}"></svg><div class="hint dg-hint" hidden></div></div>
         <div class="dg-side">
-          <div class="hint" hidden></div>
           <div class="dg-pad">${['ul', 'u', 'ur', 'l', 'c', 'r', 'dl', 'd', 'dr'].map(k => k === 'c'
             ? '<div class="dg-now" aria-live="polite"></div>'
             : `<button class="key" data-k="${k}" aria-label="${DIR_WORD[k]}">${arrowSVG(k)}</button>`).join('')}</div>
@@ -750,8 +755,10 @@ Engines.dettato = function (root, d, api) {
   for (let i = 0; i <= W; i++) grid += `<line x1="${i * C}" y1="0" x2="${i * C}" y2="${H * C}" class="gl"/>`;
   for (let j = 0; j <= H; j++) grid += `<line x1="0" y1="${j * C}" x2="${W * C}" y2="${j * C}" class="gl"/>`;
   svg.innerHTML = `${grid}<polygon class="fillshape" points=""/><polyline class="trace" points=""/>
+    <line class="band" visibility="hidden"/>
     <circle cx="${ox * C}" cy="${oy * C}" r="2.6" class="startdot"/><circle class="pen" r="2.2" cx="${ox * C}" cy="${oy * C}"/>`;
   const trace = svg.querySelector('.trace'), pen = svg.querySelector('.pen'), hint = el.querySelector('.hint');
+  const band = svg.querySelector('.band');
   const cards = el.querySelectorAll('.dg-card'), now = el.querySelector('.dg-now');
 
   const refresh = () => {
@@ -790,8 +797,91 @@ Engines.dettato = function (root, d, api) {
   const onKey = e => { if (keyMap[e.key]) { e.preventDefault(); press(keyMap[e.key]); } };
   document.addEventListener('keydown', onKey);
 
+  /* col dito: si trascina dalla matita lungo le righe, la linea si aggancia ai quadretti */
+  const setMode = m => {
+    mode = m;
+    el.classList.toggle('dito', m === 'dito');
+    el.querySelectorAll('.dg-mode .tool').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === m)));
+    pen.setAttribute('r', m === 'dito' ? 3.4 : 2.2);
+    hint.hidden = true;
+  };
+  el.querySelectorAll('.dg-mode .tool').forEach(b => {
+    b.onclick = () => {
+      if (b.dataset.m === mode) return;
+      S.dgMode = b.dataset.m; Store.save(); Sound.play('tap'); setMode(b.dataset.m);
+      if (S.read) Voice.speak(mode === 'dito' ? 'Trascina il dito dalla matita.' : 'Tocca le frecce per muovere la matita.');
+    };
+  });
+  const toGrid = e => {
+    const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
+    const q = p.matrixTransform(svg.getScreenCTM().inverse());
+    return [q.x / C, q.y / C];
+  };
+  const angDiff = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
+  let drag = null;
+  const showBand = (g, bad) => {
+    if (!g) { band.setAttribute('visibility', 'hidden'); return; }
+    band.setAttribute('x1', px * C); band.setAttribute('y1', py * C);
+    band.setAttribute('x2', g[0] * C); band.setAttribute('y2', g[1] * C);
+    band.setAttribute('visibility', 'visible');
+    band.classList.toggle('bad', !!bad);
+  };
+  // segue il dito: ogni volta che arriva al quadretto vicino, la matita avanza di uno
+  const follow = g => {
+    let bad = false;
+    for (let guard = 0; guard < 40 && !finished; guard++) {
+      const dx = g[0] - px, dy = g[1] - py, far = Math.max(Math.abs(dx), Math.abs(dy));
+      if (far < .5) { drag.err = false; break; }
+      if (far < .72) break;
+      const want = steps[si].k, ang = Math.atan2(dy, dx) * 180 / Math.PI;
+      const k = angDiff(ang, DIRS[want][2]) < 32 ? want
+        : Object.keys(DIRS).reduce((b, c) => angDiff(ang, DIRS[c][2]) < angDiff(ang, DIRS[b][2]) ? c : b);
+      if (k !== want) {
+        bad = true;
+        if (!drag.err) { drag.err = true; press(k); }   // un solo errore per ogni strada sbagliata
+        break;
+      }
+      drag.err = false;
+      press(k);
+    }
+    showBand(finished ? null : g, bad);
+  };
+  const onDown = e => {
+    if (mode !== 'dito' || finished || drag) return;
+    const g = toGrid(e);
+    const cell = svg.getBoundingClientRect().width / (W * C + 4) * C;
+    const reach = Math.max(1.6, 34 / cell);
+    if (Math.max(Math.abs(g[0] - px), Math.abs(g[1] - py)) > reach) {
+      hint.innerHTML = '☝️ Appoggia il dito sulla <b>matita</b> (il pallino che lampeggia) e trascinalo.';
+      hint.hidden = false;
+      pen.classList.remove('blink'); void pen.getBBox(); pen.classList.add('blink');
+      return;
+    }
+    e.preventDefault();
+    try { svg.setPointerCapture(e.pointerId); } catch (err) { /* ok */ }
+    drag = { id: e.pointerId, err: false };
+    follow(g);
+  };
+  const onMove = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    e.preventDefault();
+    const evs = (e.getCoalescedEvents && e.getCoalescedEvents()) || [];
+    (evs.length ? evs : [e]).forEach(ev => { if (drag) follow(toGrid(ev)); });
+  };
+  const onUp = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag = null; showBand(null);
+  };
+  svg.addEventListener('pointerdown', onDown);
+  svg.addEventListener('pointermove', onMove);
+  svg.addEventListener('pointerup', onUp);
+  svg.addEventListener('pointercancel', onUp);
+  setMode(mode);
+
   function finish() {
     finished = true;
+    drag = null; showBand(null);
+    el.querySelector('.dg-mode').hidden = true;
     svg.querySelector('.fillshape').setAttribute('points', pts.map(([a, b]) => `${a * C},${b * C}`).join(' '));
     svg.querySelector('.fillshape').style.fill = d.color || '#FFC83D';
     svg.classList.add('finished');
@@ -823,7 +913,9 @@ Engines.dettato = function (root, d, api) {
   }
 
   refresh();
-  if (Store.d.settings.read) Voice.speak('Parti dal pallino rosso e segui le frecce in ordine.');
+  if (S.read) Voice.speak(mode === 'dito'
+    ? 'Appoggia il dito sul pallino rosso e traccia le linee seguendo le frecce in ordine.'
+    : 'Parti dal pallino rosso e segui le frecce in ordine.');
   return () => document.removeEventListener('keydown', onKey);
 };
 

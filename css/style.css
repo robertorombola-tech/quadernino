@@ -553,6 +553,20 @@ body.upper .abc span { text-transform: uppercase; }
 .dg-now { display: flex; align-items: center; justify-content: center; gap: 4px; font-family: var(--font-show); font-size: 30px; border: 3px dashed var(--c); border-radius: 16px; background: var(--c-soft); }
 .dg-now .arr { width: 28px; height: 28px; }
 .dg-side { display: grid; gap: 12px; align-content: start; }
+.dg-mode { margin-bottom: 10px; }
+.dg-sheet { position: relative; }
+.dg-hint { position: absolute; left: 10px; right: 10px; bottom: 10px; margin: 0; pointer-events: none; box-shadow: 0 4px 12px rgba(0,0,0,.15); }
+.dg.dito .dg-grid { touch-action: none; cursor: crosshair; }
+.dg.dito .dg-pad .key { display: none; }
+.dg.dito .dg-pad { grid-template-columns: 1fr; max-width: 200px; }
+.dg.dito .dg-now { min-height: 64px; }
+.dg-grid .band { stroke: var(--c); stroke-width: 1.2; stroke-dasharray: 1.6 1.4; stroke-linecap: round; opacity: .75; }
+.dg-grid .band.bad { stroke: var(--ko); }
+.dg.dito .dg-grid:not(.finished) .pen { animation: penpulse 1.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.dg-grid .pen.blink { animation: penblink .5s 3 !important; }
+@keyframes penpulse { 50% { transform: scale(1.25); } }
+@keyframes penblink { 50% { fill: var(--star); transform: scale(1.6); } }
+@media (prefers-reduced-motion: reduce) { .dg.dito .dg-grid .pen { animation: none; } }
 .dg-guess .qtext { margin-bottom: 10px; }
 
 /* ---------- pixel art ---------- */

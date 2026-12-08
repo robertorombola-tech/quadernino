@@ -1,5 +1,5 @@
-// Quadernino – service worker: funziona anche senza internet
-const VERSION = 'quadernino-v4';
+﻿// Quadernino â€“ service worker: funziona anche senza internet
+const VERSION = 'quadernino-v5';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/style.css',
   './js/core.js', './js/engines.js', './js/app.js',
@@ -34,7 +34,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (url.origin !== location.origin) return;
-  // app: prima la rete (così gli aggiornamenti arrivano), poi la copia salvata
+  // app: prima la rete (cosÃ¬ gli aggiornamenti arrivano), poi la copia salvata
   e.respondWith(fetch(req).then(res => {
     if (res.ok) caches.open(VERSION).then(c => c.put(req, res.clone()));
     return res;
