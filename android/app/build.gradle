@@ -1,0 +1,42 @@
+plugins {
+    id 'com.android.application'
+}
+
+def run = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+
+android {
+    namespace 'it.quadernino.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'it.quadernino.app'
+        minSdk 24
+        targetSdk 34
+        versionCode run
+        versionName "1.0.${run}"
+    }
+
+    // La chiave di firma arriva dai segreti del repository (vedi .github/workflows/apk.yml).
+    // Sempre la stessa chiave = gli aggiornamenti si installano sopra senza perdere le stelle.
+    signingConfigs {
+        release {
+            storeFile file(System.getenv('KEYSTORE_FILE') ?: 'keystore/quadernino.p12')
+            storePassword System.getenv('KEYSTORE_PASSWORD')
+            keyAlias System.getenv('KEY_ALIAS') ?: 'quadernino'
+            keyPassword System.getenv('KEYSTORE_PASSWORD')
+            storeType 'pkcs12'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

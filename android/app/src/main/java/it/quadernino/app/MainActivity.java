@@ -1,0 +1,200 @@
+package it.quadernino.app;
+
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import android.speech.tts.TextToSpeech;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.Locale;
+
+/**
+ * Quadernino: l'app web (in assets/www) dentro una WebView.
+ * La WebView di Android non ha la voce del browser, quindi la sintesi vocale
+ * e il riconoscimento vocale passano dal ponte "AndroidApp" qui sotto.
+ */
+public class MainActivity extends Activity {
+    private static final int REQ_MIC = 7;
+
+    private WebView web;
+    private TextToSpeech tts;
+    private boolean ttsReady = false;
+    private SpeechRecognizer rec;
+    private String pendingLang = null;
+    private final Handler main = new Handler(Looper.getMainLooper());
+
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        web = new WebView(this);
+        setContentView(web);
+
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setTextZoom(100);
+
+        web.setWebViewClient(new WebViewClient());
+        web.setWebChromeClient(new WebChromeClient());
+        web.addJavascriptInterface(new Bridge(), "AndroidApp");
+
+        tts = new TextToSpeech(this, status -> {
+            ttsReady = status == TextToSpeech.SUCCESS;
+            if (ttsReady) tts.setLanguage(Locale.ITALIAN);
+        });
+
+        if (state != null) web.restoreState(state);
+        else web.loadUrl("file:///android_asset/www/index.html");
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        web.saveState(out);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (web.canGoBack()) web.goBack();
+        else super.onBackPressed();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (tts != null) tts.stop();
+        stopListening();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (tts != null) tts.shutdown();
+        if (rec != null) rec.destroy();
+        web.destroy();
+        super.onDestroy();
+    }
+
+    /* ---------- risposte verso la pagina ---------- */
+    private void js(String code) {
+        main.post(() -> web.evaluateJavascript(code, null));
+    }
+
+    private void micError(String code) {
+        js("window.__micError && window.__micError(" + JSONObject.quote(code) + ")");
+    }
+
+    private void micResult(ArrayList<String> list) {
+        JSONArray a = new JSONArray();
+        if (list != null) for (String t : list) a.put(t);
+        js("window.__micResult && window.__micResult(" + a + ")");
+    }
+
+    /* ---------- microfono ---------- */
+    private void startListening(String lang) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            pendingLang = lang;
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
+            return;
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) { micError("not-allowed"); return; }
+        if (tts != null) tts.stop();
+        if (rec != null) rec.destroy();
+        rec = SpeechRecognizer.createSpeechRecognizer(this);
+        rec.setRecognitionListener(new RecognitionListener() {
+            @Override public void onResults(Bundle b) {
+                micResult(b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION));
+            }
+            @Override public void onError(int e) {
+                if (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) micResult(null);
+                else if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) micError("not-allowed");
+                else if (e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT) micError("network");
+                else micError("error");
+            }
+            @Override public void onReadyForSpeech(Bundle b) { }
+            @Override public void onBeginningOfSpeech() { }
+            @Override public void onRmsChanged(float v) { }
+            @Override public void onBufferReceived(byte[] bytes) { }
+            @Override public void onEndOfSpeech() { }
+            @Override public void onPartialResults(Bundle b) { }
+            @Override public void onEvent(int t, Bundle b) { }
+        });
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang);
+        i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
+        i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
+        rec.startListening(i);
+    }
+
+    private void stopListening() {
+        if (rec != null) { rec.cancel(); }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        if (code != REQ_MIC) return;
+        String lang = pendingLang;
+        pendingLang = null;
+        if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED && lang != null) startListening(lang);
+        else micError("not-allowed");
+    }
+
+    /* ---------- ponte JavaScript ---------- */
+    private class Bridge {
+        @JavascriptInterface
+        public boolean micAvailable() {
+            return SpeechRecognizer.isRecognitionAvailable(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void listen(String lang) {
+            main.post(() -> startListening(lang));
+        }
+
+        @JavascriptInterface
+        public void stopListen() {
+            main.post(MainActivity.this::stopListening);
+        }
+
+        @JavascriptInterface
+        public boolean ttsAvailable() {
+            return ttsReady;
+        }
+
+        @JavascriptInterface
+        public void speak(String text, String lang, float rate) {
+            if (!ttsReady) return;
+            Locale loc = Locale.forLanguageTag(lang);
+            if (tts.isLanguageAvailable(loc) >= TextToSpeech.LANG_AVAILABLE) tts.setLanguage(loc);
+            tts.setSpeechRate(rate);
+            tts.setPitch(1.05f);
+            if (Build.VERSION.SDK_INT >= 21) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "q");
+        }
+
+        @JavascriptInterface
+        public void stopSpeak() {
+            if (tts != null) tts.stop();
+        }
+    }
+}
