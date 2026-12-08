@@ -1,7 +1,7 @@
 {
-  "name": "Quadernino – Seconda elementare",
+  "name": "Quadernino – Scuola elementare",
   "short_name": "Quadernino",
-  "description": "Impara il programma di seconda elementare giocando: italiano, matematica, scienze, storia, geografia, inglese, coding e arte.",
+  "description": "Il programma della scuola elementare, classe per classe, giocando: italiano, matematica, scienze, storia, geografia, inglese, coding e arte.",
   "lang": "it",
   "start_url": "./index.html",
   "scope": "./",

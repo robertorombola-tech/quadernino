@@ -64,13 +64,14 @@ const U = {
 const Store = {
   key: 'quadernino-v1',
   d: null,
-  defaults: () => ({ name: '', avatar: '🦊', stars: {}, settings: { read: true, sound: true, upper: false, mic: true } }),
+  defaults: () => ({ name: '', avatar: '🦊', grade: 2, owned: {}, stars: {}, settings: { read: true, sound: true, upper: false, mic: true } }),
   load() {
     let d = null;
     try { d = JSON.parse(localStorage.getItem(this.key)); } catch (e) { /* nessun dato */ }
     const def = this.defaults();
     this.d = Object.assign(def, d || {});
     this.d.settings = Object.assign(def.settings, (d && d.settings) || {});
+    this.d.owned = Object.assign({}, (d && d.owned) || {});
   },
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.d)); } catch (e) { /* memoria piena */ } },
   stars(k) { return this.d.stars[k] || 0; },
@@ -79,7 +80,8 @@ const Store = {
     return false;
   },
   total() { return Object.values(this.d.stars).reduce((a, b) => a + b, 0); },
-  reset() { const keep = { name: this.d.name, avatar: this.d.avatar, settings: this.d.settings }; this.d = Object.assign(this.defaults(), keep); this.save(); },
+  /* azzera le stelle: nome, classe, impostazioni e acquisti restano */
+  reset() { const keep = { name: this.d.name, avatar: this.d.avatar, grade: this.d.grade, owned: this.d.owned, settings: this.d.settings }; this.d = Object.assign(this.defaults(), keep); this.save(); },
 };
 
 /* ---------- suoni (sintetizzati, nessun file) ---------- */
@@ -270,6 +272,7 @@ const Ask = (msg, yes = 'Sì', no = 'No') => new Promise(res => {
   const d = U.h('<div class="ask" role="dialog" aria-modal="true"><div class="ask-box"><p></p><div class="ask-row"><button class="btn no"></button><button class="btn main yes"></button></div></div></div>');
   d.querySelector('p').textContent = msg;
   d.querySelector('.no').textContent = no;
+  d.querySelector('.no').hidden = !no;      // Ask(msg, 'Ok', '') = un solo tasto
   d.querySelector('.yes').textContent = yes;
   const end = v => { d.remove(); document.removeEventListener('keydown', esc); res(v); };
   const esc = e => { if (e.key === 'Escape') end(false); };
@@ -278,7 +281,7 @@ const Ask = (msg, yes = 'Sì', no = 'No') => new Promise(res => {
   d.onclick = e => { if (e.target === d) end(false); };
   document.addEventListener('keydown', esc);
   document.body.append(d);
-  d.querySelector('.no').focus();
+  d.querySelector(no ? '.no' : '.yes').focus();
 });
 
 /* ---------- confronto tra quello che si sente e la risposta ---------- */
@@ -471,9 +474,33 @@ const V = {
   },
 };
 
-/* ---------- materie e argomenti ---------- */
-const SUBJECTS = [];
-function subject(def) { SUBJECTS.push(def); return def; }
+/* ---------- classi, materie e argomenti ---------- */
+/* ogni file di contenuti registra le sue materie con subject({...}); grade dice la classe (2 se manca) */
+const GRADES = [
+  { n: 1, name: 'Prima', long: 'Prima elementare' },
+  { n: 2, name: 'Seconda', long: 'Seconda elementare' },
+  { n: 3, name: 'Terza', long: 'Terza elementare' },
+  { n: 4, name: 'Quarta', long: 'Quarta elementare' },
+  { n: 5, name: 'Quinta', long: 'Quinta elementare' },
+];
+const ALL_SUBJECTS = [];
+function subject(def) { def.grade = def.grade || 2; ALL_SUBJECTS.push(def); return def; }
+const Grades = {
+  subjects: n => ALL_SUBJECTS.filter(s => s.grade === n),
+  ready: n => ALL_SUBJECTS.some(s => s.grade === n),
+  get cur() { const g = Store.d.grade; return this.ready(g) ? g : 2; },
+  info: n => GRADES.find(g => g.n === n),
+};
+
+/* ---------- versione completa: classi da sbloccare ----------
+   Licenza.attiva è false nel sito e nell'APK di prova: tutto è aperto.
+   Nella versione del Play Store diventa true: gratis il primo argomento di ogni materia,
+   il resto si sblocca comprando la classe (acquisto gestito dall'app Android). */
+const Licenza = {
+  attiva: /[?&]prova-vendita\b/.test(location.search) || !!(window.AndroidApp && AndroidApp.billingAvailable && AndroidApp.billingAvailable()),
+  owned(g) { return !this.attiva || !!Store.d.owned[g]; },
+  open(s, t) { return this.owned(s.grade) || s.topics.indexOf(t) === 0; },
+};
 
 /* aiuti per scrivere i contenuti */
 const C = {

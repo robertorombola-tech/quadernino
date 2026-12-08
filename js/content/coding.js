@@ -6,44 +6,42 @@
    ========================================================= */
 (function () {
 
+  /* disegni originali di Quadernino */
   const FACILE = [
-    { name: 'Le scale', prog: '6r 6u 2l 2d 2l 2d 2l 2d', color: '#9BE3B5' },
-    { name: 'La lettera T', prog: '2r 4u 2r 2u 6l 2d 2r 4d', color: '#9BE3B5' },
-    { name: 'La croce', prog: '2r 2u 2r 2u 2l 2u 2l 2d 2l 2d 2r 2d', color: '#9BE3B5' },
-    { name: 'La casa a blocchi', prog: '6r 4u 1l 1u 1l 1u 2l 1d 1l 1d 1l 4d', color: '#9BE3B5' },
-    { name: 'La torre del castello', prog: '4r 3d 3r 6d 10l 6u 3r 3u', color: '#C9D6EA' },
-    { name: 'La lettera L', prog: '4r 1u 3l 4u 1l 5d', color: '#FFD9A0' },
-    { name: 'La lettera E', prog: '4r 1u 3l 1u 2r 1u 2l 1u 3r 1u 4l 5d', color: '#FFD9A0' },
-    { name: 'La lettera H', prog: '1r 2u 2r 2d 1r 5u 1l 2d 2l 2u 1l 5d', color: '#FFD9A0' },
+    { name: 'La lettera F', prog: '1r 2u 2r 1u 2l 1u 3r 1u 4l 5d', color: '#FFD9A0' },
+    { name: 'La piramide a gradini', prog: '8r 2u 1l 2u 2l 2u 2l 2d 2l 2d 1l 2d', color: '#F6E3B4' },
+    { name: 'Il camion', prog: '9r 3u 3l 2u 6l 5d', color: '#A9D6F5' },
+    { name: 'La lettera U', prog: '5d 4r 5u 1l 4d 2l 4u 1l', color: '#FFD9A0' },
+    { name: 'Il cappello a cilindro', prog: '8r 1u 2l 4u 4l 4d 2l 1d', color: '#C9D6EA' },
+    { name: 'La bandiera', prog: '1r 3u 4r 3u 5l 6d', color: '#F5B7B1' },
+    { name: 'La sedia', prog: '1r 2u 2r 2d 1r 3u 3l 3u 1l 6d', color: '#F7C9A6' },
+    { name: 'Il tavolo', prog: '1r 3u 4r 3d 1r 4u 6l 4d', color: '#F7C9A6' },
   ];
 
   const MEDIO = [
-    { name: 'Il fungo', prog: '2r 3u 3r 2u 1l 1u 1l 1u 4l 1d 1l 1d 1l 2d 3r 3d', color: '#F7C9A6' },
-    { name: 'Il cagnolino', prog: '1r 2u 4r 2d 1r 4u 2r 2u 1l 1u 1l 1d 1l 1d 5l 1u 1l 2d 1r 4d', color: '#F6E3B4' },
-    { name: 'Il castello', prog: '4r 2u 1r 2d 4r 7u 1l 1d 1l 1u 1l 1d 1l 1u 1l 1d 1l 1u 1l 1d 1l 1u 1l 7d', color: '#F6E3B4' },
-    { name: 'Il robot', prog: '1r 2u 3r 2d 1r 5u 1r 2d 1r 3u 3l 4u 1l 1u 1l 1d 1l 4d 3l 3d 1r 2u 1r 5d', color: '#C9D6EA' },
+    { name: 'Il trenino', prog: '11r 3u 2l 2u 1l 2d 4l 3u 4l 6d', color: '#F5B7B1' },
+    { name: 'Il castello', prog: '4r 2u 2r 2d 4r 8u 1l 1d 1l 1u 1l 3d 1l 1u 2l 1d 1l 3u 1l 1d 1l 1u 1l 8d', color: '#F6E3B4' },
+    { name: 'Il cactus', prog: '2r 4u 3r 4u 1l 3d 2l 4u 2l 5d 2l 3u 1l 4d 3r 3d', color: '#9BE3B5' },
+    { name: 'La chiave', prog: '4r 1d 7r 3d 1l 2u 1l 1d 1l 1u 4l 2d 4l 4u', color: '#FFD9A0' },
+    { name: 'Il letto', prog: '1r 1u 7r 1d 1r 4u 1l 1d 7l 3u 1l 6d', color: '#A9D6F5' },
+    { name: 'La macchina fotografica', prog: '9r 5u 2l 2u 3l 2d 2l 1u 1l 1d 1l 5d', color: '#C9D6EA' },
   ];
 
   const DIFFICILE = [
-    { name: 'La casetta', prog: '2r 3u 2r 3d 2r 4u 1r 4ul 4dl 1r 4d', color: '#F5B7B1' },
-    { name: 'Il pesce', prog: '2ur 2dr 3ur 3ul 2dl 2ul 6d', color: '#A9D6F5' },
-    { name: 'Il cuore', prog: '4ur 1u 2ul 1l 1dl 1ul 1l 2dl 1d 4dr', color: '#F5B7B1' },
-    { name: 'La barca a vela', prog: '6r 2ur 4l 1u 3r 4ul 5d 5l 2dr', color: '#A9D6F5' },
-    { name: 'Il razzo', prog: '4r 2dr 2u 2ul 4u 2ul 2dl 4d 2dl 2d 2ur', color: '#F5B7B1' },
-    { name: "L'albero di Natale", prog: '2r 2u 3r 2ul 1r 2ul 1r 2ul 2dl 1r 2dl 1r 2dl 3r 2d', color: '#9BE3B5' },
-    { name: "L'abete", prog: '4dr 2l 4dr 5l 3d 2l 3u 5l 4ur 2l 4ur', color: '#9BE3B5' },
-    { name: 'Il rombo', prog: '3ur 3dr 3dl 3ul', color: '#FFD9A0' },
+    { name: 'La casetta col camino', prog: '6r 4u 1r 2ul 2u 1l 1d 1ul 4dl 1r 4d', color: '#F5B7B1' },
+    { name: 'La barca a vela', prog: '6r 2ur 4l 1u 4r 4ul 1u 1l 6d 5l 2dr', color: '#A9D6F5' },
+    { name: 'Il diamante', prog: '4r 2dr 4dl 4ul 2ur', color: '#A9D6F5' },
+    { name: 'La freccia', prog: '5r 2u 4dr 4dl 2u 5l 4u', color: '#FFD9A0' },
+    { name: 'Il pesce', prog: '2ur 2r 3dr 3dl 2l 2ul 1l 2dl 6u 2dr 1r', color: '#A9D6F5' },
+    { name: 'Il razzo', prog: '2dr 6d 2dr 3l 1u 2l 1d 3l 2ur 6u 2ur', color: '#F5B7B1' },
+    { name: 'La tenda', prog: '4r 1ur 1dr 4r 5ul 5dl', color: '#9BE3B5' },
+    { name: 'La coppa', prog: '4r 1u 1l 2u 3ur 3u 8l 3d 3dr 2d 1l 1d', color: '#FFD9A0' },
   ];
 
   const SFIDA = [
-    { name: 'Il razzo spaziale', prog: '2dr 4d 2dr 3d 2ul 1d 4l 1u 2dl 3u 2ur 4u 2ur', color: '#C9D6EA' },
-    { name: 'Il gattino', prog: '1dr 2r 1ur 4d 2dr 4d 1r 4u 1ur 1r 1dr 5d 1dl 9l 1ul 5u 1ur 5u', color: '#F6E3B4' },
-    {
-      name: 'Lo scoiattolo', color: '#F2B37A',
-      prog: '10r 1u 1r 1u 1r 2u 1r 2u 1l 2u 1l 4u 1r 1u 1r 1d 2r 1u 1r 4u 1l 2u 1l 1u 5l 1d 2l 1d 1l 2d ' +
-        '1l 4d 1r 2d 1r 1d 1r 1d 1l 1u 1l 1u 2l 3u 1l 1u 1r 4u 1l 1u 1l 2d 1l 1d 2l 1d 1l 1d 1l 3d ' +
-        '1l 1d 1r 1d 3r 1d 1l 1d 1l 2d 1r 1u 1r 4d 1r 1d 1l 1d',
-    },
+    { name: 'Il gatto', prog: '9r 4u 1l 3d 2l 5u 1l 6u 2dl 2ul 6d 1l 6d', color: '#F6E3B4' },
+    { name: 'Il dinosauro', prog: '2r 3u 4r 3d 2r 8u 2ur 2r 2u 4l 2dl 2d 6l 2d 3dl 3r 3d', color: '#9BE3B5' },
+    { name: 'Il palazzo delle fiabe', prog: '5r 2u 1ur 1dr 2d 5r 7u 2ul 2dl 2d 1l 1u 2l 1d 1l 2u 2ul 2dl 7d', color: '#C9D6EA' },
   ];
 
   const ALL_NAMES = [...FACILE, ...MEDIO, ...DIFFICILE, ...SFIDA].map(d => d.name);
@@ -76,18 +74,27 @@
     { name: 'Il maialino', rows: ['.P.....P.', 'PPPPPPPPP', 'PNPPPPPNP', 'PPPPPPPPP', 'PPRRRRRPP', 'PPRNRNRPP', 'PPRRRRRPP', '.PPPPPPP.'] },
   ];
 
-  /* lo scoiattolo dei dettati: righe scritte come "quanti quadretti, di che colore" */
-  const runs = s => s.split(' ').map(t => { const n = parseInt(t, 10); return t.slice(String(n).length).repeat(n); }).join('');
-  const SCOIATTOLO = {
-    name: 'Lo scoiattolo',
+  /* la sfida grande: il gufo sul ramo (disegno originale) */
+  const GUFO = {
+    name: 'Il gufo',
     rows: [
-      '13. 5O 2.', '6. 1O 4. 4O 1Y 3O 1.', '6. 2O 2. 3O 2Y 3C 1Y 1.', '5. 1O 1M 1O 2. 2O 2Y 1C 3Y 1C 1Y',
-      '3. 2O 2M 1O 1. 3O 1Y 1C 2Y 3C 1Y', '2. 4O 1M 1O 1. 2O 3Y 2C 1Y 3C', '1. 3O 1C 1Y 1O 2. 2O 1Y 1C 1Y 4C 1Y 1C',
-      '1. 1O 1B 1N 2Y 1O 1M 1. 2O 2Y 3C 1. 2C 1.', '1. 1Y 2N 1C 1Y 1O 1M 2. 2O 2Y 1C 5.', '1N 3C 1Y 2O 1M 2. 3O 2Y 5.',
-      '1. 2C 1Y 4O 2M 1. 3O 1Y 5.', '4. 3O 4M 1. 2O 1Y 5.', '3. 3O 6M 2O 2Y 4.', '2. 4O 1C 1Y 1O 4M 2O 1Y 4.',
-      '2. 1O 1. 2C 1Y 3O 4M 1O 2Y 3.', '4. 2C 1Y 4O 3M 2O 1Y 3.', '4. 2C 5O 3M 2O 4.', '4. 2C 5O 3M 2O 4.',
-      '5. 2C 2O 4M 2O 5.', '4. 9M 1O 6.',
-    ].map(runs),
+      '..M..........M..',
+      '..MM........MM..',
+      '..MMMMMMMMMMMM..',
+      '.MMBBBBMMBBBBMM.',
+      '.MBNNBBMMBBNNBM.',
+      '.MBNNBBMMBBNNBM.',
+      '.MMBBBBOOBBBBMM.',
+      '.MMMMMMOOMMMMMM.',
+      '.MMCCCCCCCCCCMM.',
+      '.MMCCMCCCCMCCMM.',
+      '.MMCCCCCCCCCCMM.',
+      '.MMCCMCCCCMCCMM.',
+      '..MMCCCCCCCCMM..',
+      '...MMMMMMMMMM...',
+      '....OO....OO....',
+      'GGGGGGGGGGGGGGGG',
+    ],
   };
 
   const HOW = `<p>Il <b>dettato grafico</b> è un piccolo programma: tu sei il robot che lo esegue!</p>
@@ -120,7 +127,7 @@
           <div class="tip">Scegli il colore in basso, poi tocca i quadretti. Puoi anche trascinare il dito!</div>`,
         games: [
           { name: 'Disegni da colorare', icon: '🎨', engine: 'pixel', make: (() => { const p = picker(PIXEL); return () => Object.assign(p(), { pal: PAL }); })() },
-          { name: 'Sfida: lo scoiattolo 20×20', icon: '🐿️', engine: 'pixel', make: () => Object.assign({ pal: PAL }, SCOIATTOLO) },
+          { name: 'Sfida: il gufo 16×16', icon: '🦉', engine: 'pixel', make: () => Object.assign({ pal: PAL }, GUFO) },
         ],
       },
       {

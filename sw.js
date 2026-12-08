@@ -1,8 +1,10 @@
-﻿// Quadernino â€“ service worker: funziona anche senza internet
-const VERSION = 'quadernino-v5';
+﻿// Quadernino – service worker: funziona anche senza internet
+const VERSION = 'quadernino-v6';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/style.css',
-  './js/core.js', './js/engines.js', './js/app.js',
+  './fonts/fonts.css', './fonts/Andika-400.woff2', './fonts/Andika-700.woff2', './fonts/Grandstander-700.woff2',
+  './fonts/PlaywriteITModerna-var.woff2', './fonts/PlusJakartaSans-800.woff2',
+  './js/avvio.js', './js/core.js', './js/engines.js', './js/app.js',
   './js/content/italiano.js', './js/content/matematica.js', './js/content/scienze.js',
   './js/content/storia.js', './js/content/geografia.js', './js/content/inglese.js',
   './js/content/coding.js', './js/content/arte.js',
@@ -23,18 +25,8 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  // font di Google: li salvo la prima volta che arrivano
-  if (url.hostname.endsWith('googleapis.com') || url.hostname.endsWith('gstatic.com')) {
-    e.respondWith(caches.open(VERSION + '-font').then(async c => {
-      const hit = await c.match(req);
-      if (hit) return hit;
-      try { const res = await fetch(req); if (res.ok || res.type === 'opaque') c.put(req, res.clone()); return res; }
-      catch { return hit || Response.error(); }
-    }));
-    return;
-  }
   if (url.origin !== location.origin) return;
-  // app: prima la rete (cosÃ¬ gli aggiornamenti arrivano), poi la copia salvata
+  // app: prima la rete (così gli aggiornamenti arrivano), poi la copia salvata
   e.respondWith(fetch(req).then(res => {
     if (res.ok) caches.open(VERSION).then(c => c.put(req, res.clone()));
     return res;

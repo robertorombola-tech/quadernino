@@ -752,6 +752,69 @@ body.upper #app .keepcase, body.upper #app .keepcase * { text-transform: none; }
 .meter { height: 26px; border: var(--line); border-radius: 14px; background: #fff; overflow: hidden; margin: 8px 0 22px; }
 .meter i { display: block; height: 100%; background: var(--star); }
 
+/* ---------- pagina d'apertura con la firma di rombie ---------- */
+#avvio {
+  position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  background-color: var(--paper);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 26px 26px; transition: opacity .35s ease;
+}
+#avvio.via { opacity: 0; pointer-events: none; }
+#avvioLogo { width: 150px; height: 150px; opacity: 0; overflow: visible; filter: drop-shadow(0 6px 0 rgba(29,43,83,.18)); }
+#avvio .avvio-nome { font-family: var(--font-show); font-weight: 800; font-size: 40px; color: var(--ink); opacity: 0; }
+#avvio .avvio-firma { position: absolute; bottom: calc(40px + env(safe-area-inset-bottom, 0px)); width: 132px; height: auto; overflow: visible; }
+#avvio .avvio-firma .word { font-family: 'Plus Jakarta Sans', 'Helvetica Neue', Arial, sans-serif; font-weight: 800; font-size: 137px; letter-spacing: -2px; }
+
+/* ---------- classi, area genitori, suggerimenti ---------- */
+.gradechip {
+  display: flex; align-items: center; gap: 10px; margin: -6px 0 16px; padding: 6px 8px 6px 6px;
+  background: #fff; border: var(--line); border-radius: 999px; color: var(--ink); text-decoration: none;
+  font-weight: 700; font-size: 18px; width: fit-content; max-width: 100%;
+}
+.gradechip .gn, .grade .gn {
+  display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; flex: none;
+  background: var(--star); border: 2px solid var(--ink); font-family: var(--font-show); font-size: 18px;
+}
+.gradechip .chg { font-weight: 400; font-size: 15px; opacity: .7; padding: 2px 10px; border-left: 2px dotted var(--grid); }
+.grades { display: grid; gap: 14px; }
+@media (min-width: 720px) { .grades { grid-template-columns: 1fr 1fr; } }
+.grade {
+  display: flex; align-items: center; gap: 14px; text-align: left; width: 100%;
+  background: #fff; border: var(--line); border-radius: 18px; padding: 14px; box-shadow: var(--lift);
+  font: inherit; color: var(--ink);
+}
+.grade .gn { width: 56px; height: 56px; font-size: 26px; }
+.grade .t { flex: 1; font-weight: 700; font-size: 21px; line-height: 1.2; }
+.grade .t small { display: block; font-weight: 400; font-size: 15px; opacity: .7; }
+.grade .st { font-weight: 700; white-space: nowrap; }
+.grade.cur { background: var(--c-soft); border-color: var(--c); box-shadow: 0 5px 0 var(--c); }
+.grade:disabled { opacity: .55; box-shadow: none; border-style: dashed; }
+.grade:disabled .gn { background: #E2E6EE; }
+.grade .soon { font-size: 24px; }
+.row.locked { opacity: .75; border-style: dashed; box-shadow: none; }
+.row.locked .ic { filter: grayscale(.6); }
+.row .lock { font-size: 26px; flex: none; }
+.unlockbox { text-align: center; }
+.unlockbox h2 { font-size: 26px; }
+.unlockbox .actions { display: grid; gap: 12px; margin-top: 18px; }
+.small { font-size: 16px; opacity: .8; margin: 8px 0 12px; font-weight: 400; }
+.gate { max-width: 480px; margin: 0 auto; }
+.gate .gq { font-family: var(--font-show); font-size: 26px; }
+.gate-row { display: flex; gap: 10px; margin-top: 12px; }
+.gate-row input, .suggest input, .suggest select, .suggest textarea {
+  font: inherit; font-size: 20px; color: var(--ink); background: #fff;
+  border: var(--line); border-radius: 14px; padding: 8px 12px; min-height: 54px; min-width: 0;
+  -webkit-user-select: text; user-select: text; text-transform: none;
+}
+.gate-row input { flex: 1; font-size: 26px; text-align: center; }
+.suggest label { display: grid; gap: 6px; font-weight: 700; font-size: 17px; margin-top: 14px; }
+.suggest textarea { resize: vertical; line-height: 1.4; font-size: 18px; }
+.suggest .tipi { margin-bottom: 4px; }
+.suggest .send { margin-top: 18px; }
+.sg-grid { display: grid; gap: 0 14px; }
+@media (min-width: 560px) { .sg-grid { grid-template-columns: 1fr 1fr; } }
+.suggest-link { display: block; text-align: center; margin-top: 16px; font-size: 16px; color: var(--ink); opacity: .75; }
+
 .panel { background: #fff; border: var(--line); border-radius: 20px; box-shadow: var(--lift); padding: 16px 18px; margin-bottom: 18px; }
 .panel h2 { font-size: 23px; margin-bottom: 10px; }
 .toggle { display: flex; align-items: center; gap: 14px; padding: 10px 0; font-size: 20px; font-weight: 700; }

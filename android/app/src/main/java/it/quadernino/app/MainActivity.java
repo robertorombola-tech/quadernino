@@ -58,7 +58,19 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setTextZoom(100);
 
-        web.setWebViewClient(new WebViewClient());
+        // le pagine dell'app restano qui; email (mailto:) e siti esterni si aprono con le app del telefono
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, android.webkit.WebResourceRequest r) {
+                android.net.Uri u = r.getUrl();
+                if ("file".equals(u.getScheme())) return false;
+                try {
+                    Intent i = "mailto".equals(u.getScheme()) ? new Intent(Intent.ACTION_SENDTO, u) : new Intent(Intent.ACTION_VIEW, u);
+                    startActivity(i);
+                } catch (Exception ignored) { }
+                return true;
+            }
+        });
         web.setWebChromeClient(new WebChromeClient());
         web.addJavascriptInterface(new Bridge(), "AndroidApp");
 

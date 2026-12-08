@@ -10,8 +10,9 @@ const STICKERS = ['🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼'
 const STARS_PER_STICKER = 3;
 const CHEERS = ['Bravo!', 'Esatto!', 'Super!', 'Grande!', 'Perfetto!', 'Giusto!', 'Evviva!', 'Bene così!'];
 
-/* giochi raccolti nella Sala giochi: [materia, argomento, n° gioco] */
-const HALL = [
+/* giochi raccolti nella Sala giochi, per classe: [materia, argomento, n° gioco] */
+const HALLS = {};
+HALLS[2] = [
   ['matematica', 'orologio', 1],
   ['italiano', 'caratteri', 7],
   ['italiano', 'caratteri', 4],
@@ -36,12 +37,16 @@ const HALL = [
   ['scienze', 'differenziata', 1],
 ];
 
+const CONTATTO = 'info@rombie.it';
 const ICON_BACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
 const ICON_CLOSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
-const findS = id => SUBJECTS.find(s => s.id === id);
+const subjects = () => Grades.subjects(Grades.cur);
+const findS = id => subjects().find(s => s.id === id);
 const findT = (s, id) => s && s.topics.find(t => t.id === id);
-const key = (s, t, g) => `${s.id}/${t.id}/${g}`;
+/* le stelle della seconda hanno le chiavi di sempre; le altre classi hanno il numero davanti */
+const key = (s, t, g) => `${s.grade === 2 ? '' : s.grade + ':'}${s.id}/${t.id}/${g}`;
+const gradeStars = n => Grades.subjects(n).reduce((a, s) => a + subjectStars(s), 0);
 const topicStars = (s, t) => t.games.reduce((a, g, i) => a + Store.stars(key(s, t, i)), 0);
 const subjectStars = s => s.topics.reduce((a, t) => a + topicStars(s, t), 0);
 const subjectMax = s => s.topics.reduce((a, t) => a + t.games.length * 3, 0);
@@ -148,6 +153,9 @@ const App = {
       case 'giochi': return Screens.hall(app);
       case 'album': return Screens.album(app);
       case 'impostazioni': return Screens.settings(app);
+      case 'classi': return Screens.grades(app);
+      case 'genitori': return a === 'suggerisci' ? Screens.suggest(app, b, c) : Screens.parents(app);
+      case 'sblocca': return Screens.unlock(app);
       default: return Screens.home(app);
     }
   },
@@ -191,7 +199,7 @@ const Screens = {
     const el = U.h(`<div class="welcome">
       <div class="logo" aria-hidden="true">📒</div>
       <h1>Quadernino</h1>
-      <p class="hello">Il quaderno magico della seconda elementare.</p>
+      <p class="hello">Il quaderno magico della scuola elementare.</p>
       <div class="panel" style="margin-top:26px">
         <h2>Come ti chiami?</h2>
         <input class="field-name" maxlength="16" autocomplete="off" placeholder="Il tuo nome" aria-label="Il tuo nome">
@@ -229,16 +237,20 @@ const Screens = {
         <a class="starpill" href="#/album" aria-label="${tot} stelle, apri l'album"><span class="s">★</span>${tot}</a>
         <a class="iconbtn" href="#/impostazioni" aria-label="Impostazioni">⚙️</a>
       </header>`);
+    const g = Grades.info(Grades.cur);
+    const chip = U.h(`<a class="gradechip" href="#/classi" aria-label="Classe: ${g.long}. Cambia classe">
+        <span class="gn">${g.n}ª</span>${g.long}<span class="chg">Cambia</span></a>`);
     const shelf = U.h('<nav class="shelf" aria-label="Materie"></nav>');
-    SUBJECTS.forEach(s => {
+    subjects().forEach(s => {
       shelf.append(U.h(`<a class="nb" href="#/s/${s.id}" style="--c:${s.color}">
         <span class="label"><span class="e">${s.emoji}</span><span class="n">${s.name}</span>
         <span class="p"><b>★</b> ${subjectStars(s)} / ${subjectMax(s)}</span></span></a>`));
     });
+    const hall = (HALLS[Grades.cur] || []).length;
     const acts = U.h(`<div class="wide-actions">
-        <a class="btn" href="#/giochi"><span class="e">🎮</span>Sala giochi</a>
+        ${hall ? '<a class="btn" href="#/giochi"><span class="e">🎮</span>Sala giochi</a>' : ''}
         <a class="btn" href="#/album"><span class="e">🏆</span>Album</a></div>`);
-    app.append(head, shelf, acts);
+    app.append(head, chip, shelf, acts);
   },
 
   /* ---------- materia: elenco argomenti ---------- */
@@ -255,6 +267,13 @@ const Screens = {
     const rows = U.h('<div class="rows"></div>');
     s.topics.forEach(t => {
       const st = topicStars(s, t), max = t.games.length * 3;
+      if (!Licenza.open(s, t)) {
+        rows.append(U.h(`<a class="row locked" href="#/sblocca">
+          <span class="ic" aria-hidden="true">${t.icon}</span>
+          <span class="t">${t.title}<small>Nella versione completa</small></span>
+          <span class="lock" aria-label="bloccato">🔒</span></a>`));
+        return;
+      }
       rows.append(U.h(`<a class="row" href="#/t/${s.id}/${t.id}">
         <span class="ic" aria-hidden="true">${t.icon}</span>
         <span class="t">${t.title}<small>${t.games.length} ${t.games.length === 1 ? 'gioco' : 'giochi'} · ★ ${st}/${max}</small></span>
@@ -267,6 +286,7 @@ const Screens = {
   topic(app, sid, tid) {
     const s = findS(sid), t = findT(s, tid);
     if (!t) { location.hash = '#/'; return; }
+    if (!Licenza.open(s, t)) { location.replace('#/sblocca'); return; }
     setColor(s.color, s.soft);
     app.append(bar(`<span aria-hidden="true">${t.icon}</span> ${t.title}`, `#/s/${s.id}`));
     const grid = U.h('<div class="topic-grid"></div>');
@@ -286,6 +306,7 @@ const Screens = {
       games.append(U.h(`<a class="game-btn" href="#/play/${s.id}/${t.id}/${i}">
         <span class="e" aria-hidden="true">${g.icon || '🎯'}</span><span class="t">${g.name}</span>${starsHTML(Store.stars(key(s, t, i)))}</a>`));
     });
+    games.append(U.h(`<a class="suggest-link" href="#/genitori/suggerisci/${s.id}/${t.id}">💡 Manca qualcosa? Suggeriscilo</a>`));
     grid.append(learn, games);
     app.append(grid);
   },
@@ -294,6 +315,7 @@ const Screens = {
   play(app, sid, tid, gi) {
     const s = findS(sid), t = findT(s, tid), g = t && t.games[gi];
     if (!g) { location.hash = '#/'; return; }
+    if (!Licenza.open(s, t)) { location.replace('#/sblocca'); return; }
     setColor(s.color, s.soft);
     const topicHash = `#/t/${s.id}/${t.id}`;
     const pb = U.h(`<div class="playbar">
@@ -353,9 +375,9 @@ const Screens = {
     setColor('#8E4EC6', '#F1E8FB');
     app.append(bar('🎮 Sala giochi', '#/'));
     const rows = U.h('<div class="rows"></div>');
-    HALL.forEach(([sid, tid, gi]) => {
+    (HALLS[Grades.cur] || []).forEach(([sid, tid, gi]) => {
       const s = findS(sid), t = findT(s, tid), g = t && t.games[gi];
-      if (!g) return;
+      if (!g || !Licenza.open(s, t)) return;
       rows.append(U.h(`<a class="row" href="#/play/${sid}/${tid}/${gi}" style="--c:${s.color};--c-soft:${s.soft}">
         <span class="ic" aria-hidden="true">${g.icon || t.icon}</span>
         <span class="t">${g.name}<small>${s.emoji} ${s.name} · ${t.title}</small></span>
@@ -406,20 +428,171 @@ const Screens = {
     const p2 = U.h(`<section class="panel"><h2>Il mio profilo</h2>
       <div class="toggle"><span>${Store.d.avatar} ${U.esc(Store.d.name)}<small>Nome e amico scelti all'inizio</small></span><button class="btn">Cambia</button></div></section>`);
     p2.querySelector('.btn').onclick = () => { Store.d.name = ''; Store.save(); App.route(); };
-    const p3 = U.h(`<section class="panel"><h2>Per i genitori: i progressi</h2>
-      ${SUBJECTS.map(s => {
+    const p3 = U.h(`<section class="panel"><h2>Per i grandi</h2>
+      <div class="toggle"><span>👪 Area genitori<small>Progressi, classi e azzeramento delle stelle</small></span><a class="btn" href="#/genitori">Apri</a></div>
+      ${Voice.ok ? '' : '<p style="font-size:16px;opacity:.75;margin:10px 0 0">Questo dispositivo non ha la sintesi vocale: le domande non verranno lette.</p>'}</section>`);
+    app.append(p1, voicePanel(), p2, p3);
+  },
+
+  /* ---------- scelta della classe ---------- */
+  grades(app) {
+    setColor('#2F6FEB');
+    app.append(bar('📒 In che classe sei?', '#/'));
+    const list = U.h('<div class="grades"></div>');
+    GRADES.forEach(g => {
+      const ready = Grades.ready(g.n), cur = g.n === Grades.cur;
+      const el = U.h(`<button class="grade${cur ? ' cur' : ''}" ${ready ? '' : 'disabled'}>
+          <span class="gn">${g.n}ª</span><span class="t">${g.long}
+          <small>${!ready ? 'In arrivo' : cur ? 'La tua classe' : Licenza.owned(g.n) ? 'Pronta' : 'Da provare gratis'}</small></span>
+          ${ready ? `<span class="st">★ ${gradeStars(g.n)}</span>` : '<span class="soon" aria-hidden="true">⏳</span>'}</button>`);
+      if (ready) el.onclick = () => { Store.d.grade = g.n; Store.save(); Sound.play('tap'); location.hash = '#/'; };
+      list.append(el);
+    });
+    app.append(list);
+  },
+
+  /* ---------- versione completa (per il bambino) ---------- */
+  unlock(app) {
+    setColor('#F5A524', '#FFF3D6');
+    app.append(bar('', '#/'));
+    app.append(U.h(`<section class="panel unlockbox">
+        <div class="big-emoji" aria-hidden="true">🔒</div>
+        <h2>Questa parte è nella versione completa</h2>
+        <p>Hai già provato un argomento di ogni materia. Per aprire tutto il quaderno della ${Grades.info(Grades.cur).name.toLowerCase()}, chiedi aiuto a un grande.</p>
+        <div class="actions"><a class="btn main big" href="#/genitori">👪 Chiama un grande</a><a class="btn" href="#/">Torna ai quaderni</a></div>
+      </section>`));
+    if (Store.d.settings.read) Voice.speak('Questa parte è nella versione completa. Chiedi aiuto a un grande.');
+  },
+
+  /* ---------- area genitori, con domanda per adulti ---------- */
+  parents(app) {
+    setColor('#2F6FEB');
+    app.append(bar('👪 Area genitori', '#/'));
+    if (!Gate.open()) { Gate.ask(app, () => App.route()); return; }
+    const g = Grades.cur, gi = Grades.info(g);
+
+    const pg = U.h(`<section class="panel"><h2>Le classi</h2><div class="pgrades"></div>
+      ${Licenza.attiva ? '<p class="small">Ogni classe si può provare gratis: è aperto il primo argomento di ogni materia. L\'acquisto vale per sempre su questo account Google.</p><button class="btn restore">Ripristina gli acquisti</button>' : ''}</section>`);
+    GRADES.forEach(x => {
+      const ready = Grades.ready(x.n), owned = Licenza.owned(x.n);
+      const row = U.h(`<div class="toggle"><span>${x.n}ª ${x.long}<small>${!ready ? 'In arrivo' : owned ? 'Tutta aperta' : 'In prova: un argomento per materia'}</small></span>
+        ${ready && !owned ? `<button class="btn main buy">Sblocca la ${x.name.toLowerCase()}</button>` : ''}</div>`);
+      const b = row.querySelector('.buy');
+      if (b) b.onclick = () => Shop.buy(x.n);
+      pg.querySelector('.pgrades').append(row);
+    });
+    const r = pg.querySelector('.restore');
+    if (r) r.onclick = () => Shop.restore();
+
+    const pp = U.h(`<section class="panel"><h2>I progressi della ${gi.name.toLowerCase()}</h2>
+      ${subjects().map(s => {
         const pct = Math.round(subjectStars(s) / subjectMax(s) * 100);
         return `<div class="subj-prog"><span aria-hidden="true">${s.emoji}</span><span>${s.name}<div class="bar2"><i style="width:${pct}%;background:${s.color}"></i></div></span><span>${pct}%</span></div>`;
       }).join('')}
-      <p style="font-size:16px;opacity:.75;margin:12px 0">I progressi restano salvati solo su questo dispositivo.
-      ${Voice.ok ? '' : '<br>Questo dispositivo non ha la sintesi vocale: le domande non verranno lette.'}</p>
+      <p class="small">I progressi restano salvati solo su questo dispositivo.</p>
       <button class="btn reset">🗑️ Azzera tutte le stelle</button></section>`);
-    p3.querySelector('.reset').onclick = () => {
+    pp.querySelector('.reset').onclick = () => {
       Ask('Vuoi davvero cancellare tutte le stelle e gli adesivi? Non si può annullare.', 'Sì, cancella', 'No')
         .then(y => { if (y) { Store.reset(); App.route(); } });
     };
-    app.append(p1, voicePanel(), p2, p3);
+
+    const ps = U.h(`<section class="panel"><h2>💡 Suggerisci</h2>
+      <p class="small">Manca un esercizio, un argomento, una materia? Hai trovato un errore? Scrivicelo: Quadernino cresce con i vostri suggerimenti.</p>
+      <a class="btn main" href="#/genitori/suggerisci">✍️ Scrivi un suggerimento</a></section>`);
+    const pi = U.h(`<section class="panel"><h2>Chi siamo</h2>
+      <p class="small">Quadernino è un'app di <b>rombie</b>. Niente pubblicità e nessun dato raccolto: nomi, stelle e progressi restano su questo dispositivo.</p>
+      <p class="small">Per qualsiasi cosa: <a href="mailto:${CONTATTO}">${CONTATTO}</a></p></section>`);
+    app.append(pg, ps, pp, pi);
   },
+
+  /* ---------- suggerimenti degli utenti: si spediscono per email ---------- */
+  suggest(app, sid, tid) {
+    setColor('#2F6FEB');
+    app.append(bar('💡 Suggerisci', '#/genitori'));
+    if (!Gate.open()) { Gate.ask(app, () => App.route()); return; }
+    const TIPI = [['esercizi', '➕ Nuovi esercizi'], ['argomento', '📚 Un argomento nuovo'], ['errore', '🐞 Un errore'], ['altro', '💬 Altro']];
+    const s0 = sid && findS(sid), t0 = s0 && findT(s0, tid);
+    let tipo = 'esercizi';
+    const subjOpts = g => Grades.subjects(g).map(s => `<option value="${s.id}">${s.emoji} ${s.name}</option>`).join('');
+    const el = U.h(`<section class="panel suggest">
+        <p class="small">Si aprirà la tua app di posta con il messaggio già scritto: dovrai solo premere <b>Invia</b>.</p>
+        <h2>Cosa vuoi suggerire?</h2>
+        <div class="seg tipi">${TIPI.map(([k, t]) => `<button class="tool" data-k="${k}" aria-pressed="${k === tipo}">${t}</button>`).join('')}</div>
+        <div class="sg-grid">
+          <label>Classe<select class="sg-g">${GRADES.map(g => `<option value="${g.n}"${g.n === Grades.cur ? ' selected' : ''}>${g.long}</option>`).join('')}</select></label>
+          <label>Materia<select class="sg-s"><option value="">Qualsiasi o nuova</option>${subjOpts(Grades.cur)}</select></label>
+        </div>
+        <label>Argomento<input class="sg-t" maxlength="80" placeholder="Es.: le doppie, le frazioni, i Romani…" autocomplete="off"></label>
+        <label>Il tuo suggerimento<textarea class="sg-x" rows="6" maxlength="1500" placeholder="Es.: più esercizi sulle doppie con parole lunghe; un gioco per imparare le tabelline a memoria; la cartina dell'Italia con le regioni…"></textarea></label>
+        <button class="btn main big send">✉️ Invia per email</button>
+        <p class="small sg-ko" hidden>Scrivi almeno qualche parola nel suggerimento.</p>
+      </section>`);
+    const $s = el.querySelector('.sg-s'), $g = el.querySelector('.sg-g'), $t = el.querySelector('.sg-t'), $x = el.querySelector('.sg-x');
+    if (s0) $s.value = s0.id;
+    if (t0) $t.value = t0.title;
+    $g.onchange = () => { $s.innerHTML = `<option value="">Qualsiasi o nuova</option>${subjOpts(+$g.value)}`; };
+    el.querySelectorAll('.tipi .tool').forEach(b => b.onclick = () => {
+      tipo = b.dataset.k;
+      el.querySelectorAll('.tipi .tool').forEach(x => x.setAttribute('aria-pressed', x === b));
+    });
+    el.querySelector('.send').onclick = () => {
+      const txt = $x.value.trim();
+      if (txt.length < 3) { el.querySelector('.sg-ko').hidden = false; $x.focus(); return; }
+      const tipoTxt = TIPI.find(x => x[0] === tipo)[1].replace(/^\S+\s/, '');
+      const sub = Grades.subjects(+$g.value).find(s => s.id === $s.value);
+      const corpo = [
+        `Tipo: ${tipoTxt}`,
+        `Classe: ${Grades.info(+$g.value).long}`,
+        `Materia: ${sub ? sub.name : 'qualsiasi o nuova'}`,
+        $t.value.trim() ? `Argomento: ${$t.value.trim()}` : '',
+        '', txt, '',
+        `— inviato da Quadernino (${window.AndroidApp ? 'app Android' : 'sito'})`,
+      ].filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n');
+      const oggetto = `Quadernino – ${tipoTxt.toLowerCase()}${$t.value.trim() ? ': ' + $t.value.trim() : ''}`;
+      location.href = `mailto:${CONTATTO}?subject=${encodeURIComponent(oggetto)}&body=${encodeURIComponent(corpo)}`;
+      setTimeout(() => Ask('Grazie! Se l\'app di posta non si è aperta, scrivici a ' + CONTATTO + '.', 'Ok', ''), 900);
+    };
+    app.append(el);
+  },
+};
+
+/* domanda per adulti prima dell'area genitori (vale qualche minuto) */
+const Gate = {
+  until: 0,
+  open() { return Date.now() < this.until; },
+  ask(app, ok) {
+    const U1 = ['dodici', 'tredici', 'quattordici', 'quindici', 'sedici', 'diciassette', 'diciotto', 'diciannove'];
+    const U2 = ['sei', 'sette', 'otto', 'nove'];
+    const a = U.rnd(12, 19), b = U.rnd(6, 9);
+    const el = U.h(`<section class="panel gate"><h2>Solo per i grandi</h2>
+        <p>Per entrare scrivi in cifre il risultato di:<br><b class="gq">${U1[a - 12]} per ${U2[b - 6]}</b></p>
+        <div class="gate-row"><input inputmode="numeric" autocomplete="off" aria-label="Risultato" maxlength="4"><button class="btn main">Entra</button></div>
+        <p class="small gate-ko" hidden>Risultato sbagliato. Riprova.</p></section>`);
+    const inp = el.querySelector('input');
+    const go = () => {
+      if (+inp.value.trim() === a * b) { this.until = Date.now() + 5 * 60 * 1000; ok(); }
+      else { el.querySelector('.gate-ko').hidden = false; inp.value = ''; inp.classList.add('shake'); setTimeout(() => inp.classList.remove('shake'), 400); }
+    };
+    el.querySelector('.btn').onclick = go;
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    app.append(el);
+  },
+};
+
+/* acquisti: li fa l'app Android (Google Play Billing); qui solo il collegamento */
+const Shop = {
+  buy(n) {
+    if (window.AndroidApp && AndroidApp.buy) AndroidApp.buy('classe_' + n);
+    else Ask('L\'acquisto si fa dall\'app Quadernino scaricata dal Play Store.', 'Ho capito', '');
+  },
+  restore() {
+    if (window.AndroidApp && AndroidApp.restorePurchases) AndroidApp.restorePurchases();
+  },
+};
+/* l'app Android chiama questa funzione quando un acquisto va a buon fine (anche al ripristino) */
+window.__acquistato = n => {
+  Store.d.owned[n] = true; Store.save();
+  if (location.hash.startsWith('#/genitori') || location.hash.startsWith('#/sblocca')) App.route();
 };
 
 App.init();

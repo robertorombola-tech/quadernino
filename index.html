@@ -8,18 +8,45 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Quadernino">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="description" content="Impara il programma di seconda elementare giocando: italiano, matematica, scienze, storia, geografia, inglese, coding e arte.">
-  <title>Quadernino · 2ª elementare</title>
+  <meta name="description" content="Il programma della scuola elementare, classe per classe, giocando: italiano, matematica, scienze, storia, geografia, inglese, coding e arte.">
+  <title>Quadernino · scuola elementare</title>
   <meta name="claude:search" content="Quadernino is an Italian learning app for second-grade children, styled like squared school notebooks, with one coloured notebook per subject. Children pick a subject, read a short lesson and play quizzes, memory, balloon games, dettati grafici, Cuisenaire rods, abacus, dot-to-dot, cornicette and colouring pages to earn stars and stickers. It works like an educational game app or digital workbook for primary school.">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Grandstander:wght@700;800&family=Playwrite+IT+Moderna:wght@300;400&display=swap">
+  <link rel="stylesheet" href="fonts/fonts.css">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <!-- pagina d'apertura: il quaderno arriva, poi sotto il logo animato di rombie (come le app sorelle) -->
+  <div id="avvio" aria-hidden="true">
+    <svg id="avvioLogo" viewBox="0 0 512 512">
+      <rect width="512" height="512" rx="112" fill="#F7FAFF"/>
+      <g stroke="#C9DAF2" stroke-width="4">
+        <path d="M0 64H512M0 128H512M0 192H512M0 256H512M0 320H512M0 384H512M0 448H512"/>
+        <path d="M64 0V512M128 0V512M192 0V512M256 0V512M320 0V512M384 0V512M448 0V512"/>
+      </g>
+      <rect x="104" y="92" width="304" height="340" rx="26" fill="#1D2B53"/>
+      <rect x="96" y="80" width="304" height="340" rx="26" fill="#2F6FEB" stroke="#1D2B53" stroke-width="14"/>
+      <rect x="96" y="80" width="62" height="340" rx="20" fill="#1D2B53"/>
+      <rect x="330" y="80" width="22" height="340" fill="#E5484D" stroke="#1D2B53" stroke-width="8"/>
+      <rect x="180" y="150" width="130" height="80" rx="14" fill="#fff" stroke="#1D2B53" stroke-width="10"/>
+      <path id="avStella" d="M245 262l19 39 43 6-31 30 7 43-38-20-38 20 7-43-31-30 43-6z" fill="#FFC93C" stroke="#1D2B53" stroke-width="10" stroke-linejoin="round"/>
+    </svg>
+    <div class="avvio-nome">Quadernino</div>
+    <svg class="avvio-firma" viewBox="-10 0 700 190">
+      <defs><clipPath id="rbClip"><rect id="rbClipRect" x="168" y="-50" width="1200" height="300"></rect></clipPath></defs>
+      <g clip-path="url(#rbClip)"><g id="rbWord" style="opacity:0"><text class="word" x="200" y="141" fill="#1D2B53" textLength="466" lengthAdjust="spacingAndGlyphs">rombie</text></g></g>
+      <line id="rbSlit" x1="164" x2="164" y1="95" y2="95" stroke="#2F6FEB" stroke-width="3.5" stroke-linecap="round"></line>
+      <g id="rbMark">
+        <polygon id="rbTop" fill="#1D2B53" stroke="#1D2B53" stroke-width="15" stroke-linejoin="round" points="22.5,48.5 95.5,27 117,96.5 29.5,87" style="opacity:0"></polygon>
+        <polygon id="rbTri" fill="#1D2B53" stroke="#1D2B53" stroke-width="15" stroke-linejoin="round" points="29.5,112 75,136 29.5,161" style="opacity:0"></polygon>
+        <circle id="rbDot" cx="119" cy="145" r="16" fill="#2F6FEB" style="opacity:0"></circle>
+      </g>
+    </svg>
+  </div>
+  <script src="js/avvio.js"></script>
+
   <main id="app" aria-live="polite"></main>
 
   <script src="js/core.js"></script>
