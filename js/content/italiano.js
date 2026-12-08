@@ -19,6 +19,25 @@
     'delfino', 'erba', 'fragola', 'gelato', 'insalata', 'leone', 'matita', 'nuvola', 'oca', 'palla', 'quaderno',
     'rosa', 'scuola', 'treno', 'uovo', 'volpe', 'zaino'];
 
+  /* maiuscolo, minuscolo e corsivo */
+  const ALFA_IT = ALFABETO;
+  const SOMIGLIANTI = {
+    a: 'oed', b: 'dpqh', c: 'eoa', d: 'bqpa', e: 'cao', f: 'tlh', g: 'qpj', h: 'nbk', i: 'ltj', l: 'itf', m: 'nwu',
+    n: 'mhu', o: 'aec', p: 'qbd', q: 'pgd', r: 'nvt', s: 'zce', t: 'fli', u: 'nvo', v: 'uyw', z: 'sxn',
+  };
+  const simili = (l, n) => {
+    const out = [...(SOMIGLIANTI[l] || '')].filter(x => ALFA_IT.includes(x) && x !== l);
+    const rest = U.shuffle(ALFA_IT.filter(x => x !== l && !out.includes(x)));
+    return U.shuffle(out).concat(rest).slice(0, n);
+  };
+  const PAROLE_SIMILI = [
+    ['mela', 'vela', 'tela'], ['cane', 'pane', 'rane'], ['gatto', 'gallo', 'matto'], ['casa', 'cosa', 'rosa'],
+    ['sole', 'sale', 'mole'], ['luna', 'lana', 'lupa'], ['topo', 'tipo', 'tubo'], ['mare', 'more', 'muro'],
+    ['nonno', 'nonna', 'nanna'], ['palla', 'pala', 'balla'], ['dado', 'dito', 'dodo'], ['fiore', 'fiume', 'fiere'],
+    ['libro', 'labbro', 'litro'], ['nave', 'neve', 'nove'], ['pera', 'pere', 'para'], ['bimbo', 'bimba', 'bambù'],
+  ];
+  const PAROLE_RICALCO = ['mamma', 'papà', 'casa', 'sole', 'luna', 'nonno', 'mela', 'cane', 'gatto', 'scuola', 'amico', 'fiore', 'mare', 'neve', 'uva', 'ciao'];
+
   subject({
     id: 'italiano', name: 'Italiano', emoji: '📖', color: '#E5484D', soft: '#FDE8E8',
     topics: [
@@ -520,6 +539,78 @@
                   cols: 3, key: ALFABETO[i] + after,
                 });
             }),
+          },
+        ],
+      },
+
+      /* ---------------- I QUATTRO CARATTERI ---------------- */
+      {
+        id: 'caratteri', title: 'Minuscolo e corsivo', icon: '✍️',
+        learn: `<p>Ogni lettera si può scrivere in <b>quattro modi</b>:</p>
+          <div class="car4 keepcase"><div><b>A</b><small>stampato maiuscolo</small></div><div><b>a</b><small>stampato minuscolo</small></div>
+            <div><b class="hand">A</b><small>corsivo maiuscolo</small></div><div><b class="hand">a</b><small>corsivo minuscolo</small></div></div>
+          <p>Il <b>maiuscolo</b> si usa all'inizio della frase e per i nomi propri: <span class="keepcase">Marco, Roma</span>.</p>
+          <p>Nel <b>corsivo</b> le lettere di una parola sono tutte <b>legate</b>: la penna non si stacca dal foglio.</p>
+          <p>Tocca una lettera per sentirla:</p>
+          <div class="car-grid keepcase">${ALFA_IT.map(l => `<button data-say="${l}"><b>${l.toUpperCase()} ${l}</b><span class="hand">${l.toUpperCase()} ${l}</span></button>`).join('')}</div>
+          <div class="tip">Attenzione alle lettere che si somigliano: <span class="keepcase"><b>b d p q</b></span>, <span class="keepcase"><b>m n</b></span>, <span class="keepcase"><b>a o</b></span>.</div>`,
+        games: [
+          {
+            name: 'Dal maiuscolo al minuscolo', icon: '🔡',
+            make: () => U.sample(ALFA_IT, 10).map(l => Q.choice(`Qual è la lettera <b class="keepcase">${l.toUpperCase()}</b> in stampato minuscolo?`,
+              U.shuffle([l, ...simili(l, 3)]).map(x => ({ value: x, label: `<span class="keepcase letter">${x}</span>`, text: x })), l, {
+                visual: `<div class="bignum keepcase">${l.toUpperCase()}</div>`, cols: 4, noMic: true,
+                explain: `La ${l.toUpperCase()} maiuscola in minuscolo si scrive «${l}».`,
+              })),
+          },
+          {
+            name: 'Dal minuscolo al maiuscolo', icon: '🔠',
+            make: () => U.sample(ALFA_IT, 10).map(l => Q.choice('Qual è questa lettera in stampato maiuscolo?',
+              U.shuffle([l, ...simili(l, 3)]).map(x => ({ value: x, label: `<span class="keepcase letter">${x.toUpperCase()}</span>`, text: x })), l, {
+                visual: `<div class="bignum keepcase">${l}</div>`, cols: 4, noMic: true,
+                explain: `La «${l}» minuscola in maiuscolo si scrive ${l.toUpperCase()}.`,
+              })),
+          },
+          {
+            name: 'Leggi le lettere in corsivo', icon: '✒️',
+            make: () => U.sample(ALFA_IT, 10).map(l => {
+              const up = Math.random() < .4;
+              return Q.choice(`Che lettera è questa in corsivo ${up ? 'maiuscolo' : 'minuscolo'}?`,
+                U.shuffle([l, ...simili(l, 3)]).map(x => ({ value: x, label: `<span class="keepcase letter">${up ? x.toUpperCase() : x}</span>`, text: x })), l, {
+                  visual: `<div class="bignum keepcase hand">${up ? l.toUpperCase() : l}</div>`, cols: 4, noMic: true,
+                  explain: 'Nel quaderno guarda bene la forma: ha una pancia? Ha una gamba lunga in alto o in basso?',
+                });
+            }),
+          },
+          {
+            name: 'Leggi la parola in corsivo', icon: '📝',
+            make: () => U.sample(PAROLE_SIMILI, 8).map(grp => {
+              const w = U.pick(grp);
+              return Q.choice('Che parola c\'è scritta in corsivo?', U.shuffle(grp).map(x => ({ value: x, label: `<span class="keepcase">${x}</span>`, text: x })), w, {
+                visual: `<div class="word keepcase hand big-hand">${w}</div>`, cols: 3, sayOnOk: w,
+                explain: 'Leggi una lettera alla volta, seguendo il filo del corsivo da sinistra a destra.',
+              });
+            }),
+          },
+          {
+            name: 'Memory: stampato e corsivo', icon: '🃏', engine: 'memory',
+            make: () => U.sample(PAROLE_SIMILI.map(g => g[0]), 6).map(w => ({ a: `<span class="keepcase">${w}</span>`, b: `<span class="keepcase hand">${w}</span>`, sayA: w, sayB: w })),
+          },
+          {
+            name: 'Memory: maiuscolo e minuscolo', icon: '🎴', engine: 'memory',
+            make: () => U.sample(ALFA_IT, 6).map(l => ({ a: `<span class="keepcase letter">${l.toUpperCase()}</span>`, b: `<span class="keepcase letter">${l}</span>`, sayA: l, sayB: l })),
+          },
+          {
+            name: 'Ricalca le lettere in corsivo', icon: '✍️', engine: 'ricalca',
+            make: () => ({ font: 'corsivo', items: U.sample(ALFA_IT, 5).map(l => (Math.random() < .3 ? l.toUpperCase() + l : l + l + l)) }),
+          },
+          {
+            name: 'Ricalca le parole in corsivo', icon: '🖊️', engine: 'ricalca',
+            make: () => ({ font: 'corsivo', items: U.sample(PAROLE_RICALCO, 4) }),
+          },
+          {
+            name: 'Ricalca lo stampato minuscolo', icon: '✏️', engine: 'ricalca',
+            make: () => ({ font: 'stampato', items: U.sample(PAROLE_RICALCO, 4) }),
           },
         ],
       },

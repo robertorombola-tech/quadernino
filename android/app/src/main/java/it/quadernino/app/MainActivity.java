@@ -13,6 +13,7 @@ import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.Voice;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -23,7 +24,10 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Quadernino: l'app web (in assets/www) dentro una WebView.
@@ -160,6 +164,30 @@ public class MainActivity extends Activity {
         else micError("not-allowed");
     }
 
+    /* ---------- voci della sintesi vocale ---------- */
+    private List<Voice> sortedVoices(Locale want) {
+        List<Voice> list = new ArrayList<>();
+        Set<Voice> all = null;
+        try { all = tts.getVoices(); } catch (Exception ignored) { }
+        if (all == null) return list;
+        for (Voice v : all) {
+            Locale l = v.getLocale();
+            if (l == null || !l.getLanguage().equals(want.getLanguage())) continue;
+            Set<String> f = v.getFeatures();
+            if (f != null && f.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) continue;
+            list.add(v);
+        }
+        Collections.sort(list, (a, b) -> {
+            int ca = a.getLocale().getCountry().equals(want.getCountry()) ? 1 : 0;
+            int cb = b.getLocale().getCountry().equals(want.getCountry()) ? 1 : 0;
+            if (ca != cb) return cb - ca;
+            if (a.getQuality() != b.getQuality()) return b.getQuality() - a.getQuality();
+            if (a.isNetworkConnectionRequired() != b.isNetworkConnectionRequired()) return a.isNetworkConnectionRequired() ? 1 : -1;
+            return a.getName().compareTo(b.getName());
+        });
+        return list;
+    }
+
     /* ---------- ponte JavaScript ---------- */
     private class Bridge {
         @JavascriptInterface
@@ -182,14 +210,41 @@ public class MainActivity extends Activity {
             return ttsReady;
         }
 
+        /** voci installate per una lingua, le migliori per prime: [{name, locale, q, net}] */
         @JavascriptInterface
-        public void speak(String text, String lang, float rate) {
+        public String voices(String lang) {
+            JSONArray out = new JSONArray();
+            if (!ttsReady) return out.toString();
+            try {
+                for (Voice v : sortedVoices(Locale.forLanguageTag(lang))) {
+                    JSONObject o = new JSONObject();
+                    o.put("name", v.getName());
+                    o.put("locale", v.getLocale().toLanguageTag());
+                    o.put("q", v.getQuality());
+                    o.put("net", v.isNetworkConnectionRequired());
+                    out.put(o);
+                }
+            } catch (Exception ignored) { }
+            return out.toString();
+        }
+
+        @JavascriptInterface
+        public void speak(String text, String lang, float rate, String voiceName) {
             if (!ttsReady) return;
-            Locale loc = Locale.forLanguageTag(lang);
-            if (tts.isLanguageAvailable(loc) >= TextToSpeech.LANG_AVAILABLE) tts.setLanguage(loc);
-            tts.setSpeechRate(rate);
-            tts.setPitch(1.05f);
-            if (Build.VERSION.SDK_INT >= 21) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "q");
+            main.post(() -> {
+                Locale loc = Locale.forLanguageTag(lang);
+                Voice chosen = null;
+                List<Voice> list = sortedVoices(loc);
+                if (voiceName != null && !voiceName.isEmpty())
+                    for (Voice v : list) if (v.getName().equals(voiceName)) chosen = v;
+                // automatica: la migliore che funziona anche senza internet
+                if (chosen == null) for (Voice v : list) if (!v.isNetworkConnectionRequired()) { chosen = v; break; }
+                if (chosen != null) tts.setVoice(chosen);
+                else if (tts.isLanguageAvailable(loc) >= TextToSpeech.LANG_AVAILABLE) tts.setLanguage(loc);
+                tts.setSpeechRate(rate);
+                tts.setPitch(1.0f);
+                tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "q");
+            });
         }
 
         @JavascriptInterface

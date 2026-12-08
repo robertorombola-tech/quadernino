@@ -125,19 +125,46 @@ const Voice = {
   // nell'app Android la voce arriva dal telefono attraverso il ponte AndroidApp
   get native() { return !!window.AndroidApp; },
   get ok() { return this.native || 'speechSynthesis' in window; },
+  onchange: null,
   init() {
     if (!this.ok || this.native) return;
-    const load = () => { this.voices = speechSynthesis.getVoices(); };
+    const load = () => { this.voices = speechSynthesis.getVoices(); if (this.onchange) this.onchange(); };
     load();
     speechSynthesis.onvoiceschanged = load;
   },
-  pick(lang) {
-    const norm = l => l.toLowerCase().replace('_', '-');
-    const L = norm(lang);
-    const same = this.voices.filter(v => norm(v.lang).slice(0, 2) === L.slice(0, 2));
-    return same.find(v => norm(v.lang) === L && /google|natural|enhanced|premium/i.test(v.name))
-      || same.find(v => norm(v.lang) === L) || same[0] || null;
+  /* più punti = voce più naturale (le voci "Natural" di Edge, "Premium/Migliorata" di Apple, Google) */
+  rank(v, L) {
+    const n = v.name;
+    let s = 0;
+    if (/natural|neural/i.test(n)) s += 60;
+    if (/premium/i.test(n)) s += 55;
+    if (/enhanced|migliorat|siri/i.test(n)) s += 45;
+    if (/online/i.test(n)) s += 20;
+    if (/google/i.test(n)) s += 40;
+    if (/compact|espeak|eloquence|novelty|grandma|grandpa|jester|zarvox|trinoids|whisper|bells|boing|bubbles|cellos|organ|wobble|bahh|albert|fred|junior|ralph|superstar/i.test(n)) s -= 80;
+    if (v.lang.toLowerCase().replace('_', '-') === L) s += 10;
+    return s;
   },
+  key: lang => 'voice_' + lang.slice(0, 2),
+  /* voci disponibili per una lingua, la migliore per prima: [{name, label}] */
+  list(lang) {
+    const L = lang.toLowerCase();
+    if (this.native) {
+      try {
+        return JSON.parse(AndroidApp.voices(lang)).map(v => ({ name: v.name, label: `${v.locale} · ${v.net ? 'online, ' : ''}qualità ${v.q >= 400 ? 'alta' : v.q >= 300 ? 'media' : 'base'} · ${v.name}` }));
+      } catch (e) { return []; }
+    }
+    return this.voices.filter(v => v.lang.toLowerCase().replace('_', '-').slice(0, 2) === L.slice(0, 2))
+      .sort((a, b) => this.rank(b, L) - this.rank(a, L))
+      .map(v => ({ name: v.name, label: `${v.name} (${v.lang})` }));
+  },
+  pick(lang) {
+    const L = lang.toLowerCase();
+    const same = this.voices.filter(v => v.lang.toLowerCase().replace('_', '-').slice(0, 2) === L.slice(0, 2));
+    const chosen = Store.d.settings[this.key(lang)];
+    return (chosen && same.find(v => v.name === chosen)) || same.sort((a, b) => this.rank(b, L) - this.rank(a, L))[0] || null;
+  },
+  rate(lang) { return (lang.startsWith('it') ? .95 : .85) * (Store.d.settings.rate || 1); },
   clean(t, lang) {
     let s = String(t)
       .replace(/<[^>]+>/g, ' ')
@@ -145,7 +172,8 @@ const Voice = {
       .replace(/_+|\?{2,}/g, ' ... ')
       .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}\u{2B00}-\u{2BFF}\u{2190}-\u{21FF}]/gu, ' ');
     if (lang.startsWith('it')) {
-      s = s.replace(/×/g, ' per ').replace(/÷|:(?=\s*\d)/g, ' diviso ').replace(/\+/g, ' più ')
+      s = s.replace(/\b(\d{1,2}):(\d{2})\b/g, (_, h, m) => (m === '00' ? h : `${h} e ${+m}`))
+        .replace(/×/g, ' per ').replace(/÷|:(?=\s*\d)/g, ' diviso ').replace(/\+/g, ' più ')
         .replace(/−/g, ' meno ').replace(/=/g, ' uguale ').replace(/€/g, ' euro ')
         .replace(/\bda\b(?= *u\b)/g, '');
     }
@@ -154,7 +182,7 @@ const Voice = {
   speak(text, lang = 'it-IT') {
     if (!this.ok || !text) return;
     if (this.native) {
-      try { AndroidApp.speak(this.clean(text, lang), lang, lang.startsWith('it') ? .92 : .82); } catch (e) { /* voce non pronta */ }
+      try { AndroidApp.speak(this.clean(text, lang), lang, this.rate(lang), Store.d.settings[this.key(lang)] || ''); } catch (e) { /* voce non pronta */ }
       return;
     }
     speechSynthesis.cancel();
@@ -162,8 +190,9 @@ const Voice = {
     u.lang = lang;
     const v = this.pick(lang);
     if (v) u.voice = v;
-    u.rate = lang.startsWith('it') ? .92 : .82;
-    u.pitch = 1.05;
+    u.rate = this.rate(lang);
+    // le voci naturali suonano meglio con il tono normale
+    u.pitch = v && this.rank(v, lang.toLowerCase()) >= 40 ? 1 : 1.05;
     speechSynthesis.speak(u);
   },
   stop() {

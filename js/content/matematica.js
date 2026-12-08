@@ -88,7 +88,15 @@
   /* ---------- orologio ---------- */
   const oraTxt = (h, m) => {
     const base = h === 1 ? "L'una" : `Le ${h}`;
-    return base + ({ 0: '', 15: ' e un quarto', 30: ' e mezza', 45: ' e tre quarti' }[m]);
+    return base + ({ 0: '', 15: ' e un quarto', 30: ' e mezza', 45: ' e tre quarti' }[m] ?? ` e ${m}`);
+  };
+  const DURATE = { 30: "mezz'ora", 60: '1 ora', 90: "1 ora e mezza", 120: '2 ore', 150: '2 ore e mezza', 180: '3 ore', 240: '4 ore' };
+  const clockMini = (h, m) => `<span class="mini-clock">${V.clock(h, m)}</span>`;
+  const qMetti = (step, quarti) => {
+    const h = R(1, 12);
+    const m = step === 5 ? R(0, 11) * 5 : (quarti ? U.pick([0, 15, 30, 45]) : U.pick([0, 30]));
+    const t = oraTxt(h, m);
+    return { type: 'clock', q: `Metti le lancette: <b>${t}</b>`, say: `Metti le lancette: ${t}`, h, m, step, answerText: `${t} (${oraDig(h, m)})`, key: h + ':' + m, explain: 'Prima la lancetta lunga blu dei minuti, poi la corta rossa delle ore.' };
   };
   const oraDig = (h, m) => `${h}:${String(m).padStart(2, '0')}`;
 
@@ -467,7 +475,10 @@
           <p>Quando la lancetta lunga è sul <b>12</b>, è l'ora esatta: "sono le 3".</p>
           <p>Quando è sul <b>6</b>, è passata mezz'ora: "sono le 3 e mezza".</p>
           <p>Sul <b>3</b> è "e un quarto", sul <b>9</b> è "e tre quarti".</p>
-          <div class="tip">Un'ora ha 60 minuti. Mezz'ora sono 30 minuti, un quarto d'ora 15 minuti.</div>`,
+          <div class="tip">Un'ora ha 60 minuti. Mezz'ora sono 30 minuti, un quarto d'ora 15 minuti.</div>
+          <p>Per la lancetta lunga ogni numero vale <b>5 minuti</b>: sull'1 sono 5 minuti, sul 2 sono 10, sul 4 sono 20…</p>
+          <div class="ex"><span>3:00 = le 3</span><span>3:30 = le 3 e mezza</span><span>3:15 = le 3 e un quarto</span></div>
+          <p>Nell'orologio <b>digitale</b> prima ci sono le ore, poi i due punti, poi i minuti.</p>`,
         games: [{
           name: 'Che ore sono?', icon: '🕒',
           make: () => U.gen(8, () => {
@@ -483,6 +494,56 @@
             }), ans, {
               visual: V.clock(h, m), cols: 2,
               explain: 'Guarda prima la lancetta corta rossa (le ore), poi quella lunga blu (i minuti).',
+            });
+          }),
+        },
+        {
+          name: 'Metti le lancette', icon: '👆',
+          make: () => U.gen(6, () => qMetti(15, Math.random() < .5)),
+        },
+        {
+          name: 'Orologio digitale', icon: '📟',
+          make: () => U.gen(8, () => {
+            const h = R(1, 12), m = U.pick([0, 15, 30, 45]);
+            const cands = [[h % 12 + 1, m], [h, (m + 30) % 60], [(h + 10) % 12 + 1, m], [m === 0 ? 12 : m / 5, h * 5 % 60]];
+            const wrong = U.sample([...new Map(cands.map(c => [oraDig(...c), c])).values()]
+              .filter(([a, b]) => !(a === h && b === m) && a >= 1 && a <= 12), 2);
+            if (Math.random() < .5) {
+              return Q.choice('Quale orologio digitale segna la stessa ora?', U.shuffle([[h, m], ...wrong]).map(([a, b]) => ({ value: oraDig(a, b), label: `<span class="digital">${oraDig(a, b)}</span>`, text: oraDig(a, b) })), oraDig(h, m), {
+                visual: V.clock(h, m), cols: 3, key: 'd' + h + ':' + m,
+                explain: 'La lancetta corta dice le ore (prima dei due punti), la lunga dice i minuti (dopo i due punti).',
+              });
+            }
+            return Q.choice('Quale orologio segna questa ora?', U.shuffle([[h, m], ...wrong]).map(([a, b]) => ({ value: oraDig(a, b), label: clockMini(a, b), text: oraDig(a, b) })), oraDig(h, m), {
+              visual: `<div class="digital big">${oraDig(h, m)}</div>`, cols: 3, key: 'a' + h + ':' + m, noMic: true,
+              explain: `${oraDig(h, m)} si legge «${oraTxt(h, m).toLowerCase()}».`,
+            });
+          }),
+        },
+        {
+          name: 'Quanto tempo passa?', icon: '⏳',
+          make: () => U.gen(6, () => {
+            const h1 = R(1, 9), m1 = U.pick([0, 30]), dur = U.pick([30, 60, 90, 120, 180]);
+            const tot = h1 * 60 + m1 + dur, h2 = Math.floor(tot / 60) % 12 || 12, m2 = tot % 60;
+            const ans = DURATE[dur];
+            const opts = U.shuffle([ans, ...U.sample(Object.values(DURATE).filter(x => x !== ans), 2)]);
+            return Q.choice('Quanto tempo è passato tra il primo e il secondo orologio?', opts, ans, {
+              visual: `<div class="twoclocks"><div>${V.clock(h1, m1)}<small>inizio</small></div><span class="arrow-r">➜</span><div>${V.clock(h2, m2)}<small>fine</small></div></div>`,
+              cols: 3, key: `${h1}:${m1}+${dur}`,
+              explain: `Conta le ore intere che passa la lancetta corta, poi guarda se c'è una mezz'ora in più. Dalle ${oraDig(h1, m1)} alle ${oraDig(h2, m2)} passa ${ans}.`,
+            });
+          }),
+        },
+        {
+          name: 'Sfida: i 5 minuti', icon: '🏆',
+          make: () => U.gen(8, k => {
+            if (k % 2 === 0) return qMetti(5);
+            const h = R(1, 12), m = R(1, 11) * 5;
+            const cand = [[h, m], [h, (m + 5) % 60], [h, (m + 55) % 60], [h % 12 + 1, m], [h, (60 - m) % 60 || 5]];
+            const opts = [...new Map(cand.map(c => [oraDig(...c), c])).values()].filter(([a, b]) => !(a === h && b === m));
+            return Q.choice('Che ore sono?', U.shuffle([[h, m], ...U.sample(opts, 3)]).map(([a, b]) => ({ value: oraDig(a, b), label: `<span class="digital">${oraDig(a, b)}</span>`, text: oraDig(a, b) })), oraDig(h, m), {
+              visual: V.clock(h, m), cols: 2, key: 'c' + h + ':' + m,
+              explain: 'Conta di 5 in 5 i numeri che ha superato la lancetta lunga: 5, 10, 15…',
             });
           }),
         }],

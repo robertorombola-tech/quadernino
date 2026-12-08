@@ -209,6 +209,136 @@ Engines.parla = function (root, items, api, game) {
   return () => { timers.forEach(clearTimeout); Mic.stop(); };
 };
 
+/* ---------- ricalca: passa con il dito sopra la lettera o la parola grigia ---------- */
+Engines.ricalca = function (root, d, api) {
+  const items = d.items, hand = d.font !== 'stampato';
+  const FONT = hand ? "'Playwrite IT Moderna', 'Segoe Script', cursive" : "'Andika', 'Trebuchet MS', sans-serif";
+  let i = 0, sum = 0, cleanup = null;
+  const ro = [];
+
+  function next() {
+    if (cleanup) cleanup();
+    if (i >= items.length) {
+      api.done(sum / items.length, `Hai ricalcato <b>${items.length}</b> ${items.length === 1 ? 'scritta' : 'scritte'} ${hand ? 'in corsivo' : 'in stampato'}.`);
+      return;
+    }
+    api.progress(i / items.length);
+    const text = items[i];
+    let tries = 0;
+    root.innerHTML = '';
+    const el = U.h(`<div class="rc">
+        <div class="qhead"><button class="speak" aria-label="Ascolta">🔊</button>
+          <p class="qtext">Ricalca con il dito ${hand ? 'in corsivo' : 'in stampato'}: <b class="keepcase rc-word${hand ? ' hand' : ''}"></b></p></div>
+        <div class="rc-sheet"><canvas></canvas></div>
+        <div class="hint" hidden></div>
+        <div class="rc-tools"><button class="btn again">↺ Ricomincia</button><button class="btn main big fatto">✓ Fatto</button></div></div>`);
+    el.querySelector('.rc-word').textContent = text;
+    root.append(el);
+    el.querySelector('.speak').onclick = () => Voice.speak(text);
+    const hint = el.querySelector('.hint');
+    const cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
+    const box = el.querySelector('.rc-sheet');
+    let W = 0, H = 0, dpr = 1, size = 0, lw = 0, x0 = 0, base = 0;
+    const strokes = [];
+    let cur = null;
+
+    const fontAt = s => `${hand ? 400 : 700} ${s}px ${FONT}`;
+    const layout = () => {
+      dpr = Math.min(2, devicePixelRatio || 1);
+      W = box.clientWidth; H = box.clientHeight;
+      cv.width = W * dpr; cv.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      size = H * (hand ? .5 : .62);
+      ctx.font = fontAt(size);
+      const tw = ctx.measureText(text).width;
+      if (tw > W * .86) size *= W * .86 / tw;
+      ctx.font = fontAt(size);
+      x0 = (W - ctx.measureText(text).width) / 2;
+      base = H * (hand ? .66 : .72);
+      lw = Math.max(9, size * .085);
+      paint();
+    };
+    const guidePath = (c, mode) => {
+      c.font = fontAt(size); c.textBaseline = 'alphabetic';
+      if (mode === 'zone') { c.lineWidth = size * .2; c.lineJoin = 'round'; c.strokeText(text, x0, base); }
+      c.fillText(text, x0, base);
+    };
+    const lines = c => {
+      // righe del quaderno: base e altezza delle lettere piccole
+      c.strokeStyle = '#DCE7F5'; c.lineWidth = 2;
+      [base, base - size * .42, base - size * .84].forEach(y => { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); });
+    };
+    const drawStroke = (c, s, width) => {
+      c.lineWidth = width; c.lineCap = c.lineJoin = 'round';
+      c.beginPath();
+      s.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y)));
+      if (s.length === 1) c.lineTo(s[0][0] + .1, s[0][1]);
+      c.stroke();
+    };
+    function paint() {
+      ctx.clearRect(0, 0, W, H);
+      lines(ctx);
+      ctx.fillStyle = '#C3D3EC'; guidePath(ctx, 'fill');
+      ctx.strokeStyle = getComputedStyle(root).getPropertyValue('--c').trim() || '#E5484D';
+      strokes.forEach(s => drawStroke(ctx, s, lw));
+    }
+    const pt = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    cv.addEventListener('pointerdown', e => { cv.setPointerCapture?.(e.pointerId); cur = [pt(e)]; strokes.push(cur); paint(); });
+    cv.addEventListener('pointermove', e => { if (cur) { cur.push(pt(e)); paint(); } });
+    const up = () => { cur = null; };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    el.querySelector('.again').onclick = () => { strokes.length = 0; hint.hidden = true; paint(); Sound.play('tap'); };
+
+    /* controllo: quanta parte della scritta è coperta e quanto inchiostro è rimasto vicino */
+    const check = () => {
+      const s = 3, w = Math.ceil(W / s), h = Math.ceil(H / s);
+      const mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.scale(1 / s, 1 / s); x.fillStyle = x.strokeStyle = '#000'; return x; };
+      const g = mk(); guidePath(g, 'fill');
+      const z = mk(); guidePath(z, 'zone');
+      const kt = mk(); strokes.forEach(st => drawStroke(kt, st, lw));
+      const kw = mk(); strokes.forEach(st => drawStroke(kw, st, lw * 2.2));
+      const A = c => c.getImageData(0, 0, w, h).data;
+      const G = A(g), Z = A(z), KT = A(kt), KW = A(kw);
+      let gt = 0, gc = 0, kt0 = 0, kin = 0;
+      for (let p = 3; p < G.length; p += 4) {
+        if (G[p] > 60) { gt++; if (KW[p] > 60) gc++; }
+        if (KT[p] > 60) { kt0++; if (Z[p] > 60) kin++; }
+      }
+      return { cover: gt ? gc / gt : 0, prec: kt0 ? kin / kt0 : 0 };
+    };
+    el.querySelector('.fatto').onclick = () => {
+      if (!strokes.length) { Sound.play('ko'); return; }
+      const { cover, prec } = check();
+      if (cover >= .6 && prec >= .62) {
+        sum += tries === 0 ? 1 : tries === 1 ? .75 : .5;
+        Sound.play('ok'); api.cheer();
+        hint.innerHTML = `✨ Bellissimo! Hai ripassato il ${Math.round(cover * 100)}% della scritta.`; hint.hidden = false;
+        el.querySelectorAll('button').forEach(b => { b.disabled = true; });
+        api.progress((i + 1) / items.length);
+        i++;
+        setTimeout(next, 1400);
+      } else {
+        tries++;
+        Sound.play('ko');
+        hint.innerHTML = cover < .6
+          ? '💡 Manca ancora un pezzo: ripassa <b>tutta</b> la scritta grigia, senza staccare troppo il dito.'
+          : '💡 Sei uscito un po\' dalla riga: resta sopra la scritta grigia. Tocca ↺ e riprova!';
+        hint.hidden = false;
+        if (tries >= 3) { sum += .3; i++; setTimeout(next, 1800); hint.innerHTML += ' Passiamo alla prossima.'; }
+      }
+    };
+
+    const fit = new ResizeObserver(() => { const s2 = strokes.splice(0); layout(); if (s2.length) paint(); });
+    ro.push(fit);
+    (document.fonts ? document.fonts.load(fontAt(80)).catch(() => {}) : Promise.resolve()).then(() => { if (el.isConnected) { layout(); fit.observe(box); } });
+    if (Store.d.settings.read) Voice.speak(`Ricalca: ${text}`);
+    cleanup = () => fit.disconnect();
+  }
+
+  next();
+  return () => { if (cleanup) cleanup(); ro.forEach(r => r.disconnect()); };
+};
+
 const Render = {
   choice(q, box, h) {
     const maxLen = Math.max(...q.options.map(o => textOf(o).length));
@@ -282,6 +412,87 @@ const Render = {
         v = ''; show();
       }
     }
+    box.append(w);
+  },
+
+  /* orologio da regolare: trascina le lancette o usa i tasti + e − */
+  clock(q, box, h) {
+    const step = q.step || 15;
+    let H = q.startH || 12, M = 0, tries = 0, done = false, drag = null;
+    const w = U.h(`<div class="clockset">
+        <div class="clockwrap">${V.clock(H, M)}</div>
+        <div class="clock-ctl">
+          <div class="cc hh"><span>🔴 Ore</span><button class="key" data-a="h-1" aria-label="ora indietro">−</button><button class="key" data-a="h1" aria-label="ora avanti">+</button></div>
+          <div class="cc mm"><span>🔵 Minuti</span><button class="key" data-a="m-1" aria-label="minuti indietro">−</button><button class="key" data-a="m1" aria-label="minuti avanti">+</button></div>
+        </div>
+        <button class="btn main big clock-ok">✓ Fatto</button></div>`);
+    const svg = w.querySelector('svg');
+    const [hh, mh] = svg.querySelectorAll('line[transform]');
+    const draw = () => {
+      hh.setAttribute('transform', `rotate(${((H % 12) + M / 60) * 30} 100 100)`);
+      mh.setAttribute('transform', `rotate(${M * 6} 100 100)`);
+    };
+    const addH = d => { H = ((H - 1 + d) % 12 + 12) % 12 + 1; };
+    const addM = d => {
+      M += d * step;
+      while (M >= 60) { M -= 60; addH(1); }
+      while (M < 0) { M += 60; addH(-1); }
+    };
+    w.querySelectorAll('[data-a]').forEach(b => {
+      b.onclick = () => {
+        if (done) return;
+        const a = b.dataset.a;
+        if (a[0] === 'h') addH(+a.slice(1)); else addM(+a.slice(1));
+        Sound.play('tap'); draw();
+      };
+    });
+    const pos = e => {
+      const r = svg.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width * 200 - 100, y = (e.clientY - r.top) / r.height * 200 - 100;
+      return { d: Math.hypot(x, y), a: (Math.atan2(x, -y) * 180 / Math.PI + 360) % 360 };
+    };
+    const move = (e, jump) => {
+      const p = pos(e);
+      if (drag === 'm') {
+        const nm = Math.round(p.a / 6 / step) * step % 60;
+        // l'ora cambia solo se si trascina la lancetta oltre il 12, non con un tocco diretto
+        if (!jump && M >= 45 && nm < 15) addH(1);
+        else if (!jump && M < 15 && nm >= 45) addH(-1);
+        M = nm;
+      } else {
+        let nh = Math.round(p.a / 30 - M / 60);
+        nh = ((nh % 12) + 12) % 12; H = nh === 0 ? 12 : nh;
+      }
+      draw();
+    };
+    svg.addEventListener('pointerdown', e => {
+      if (done) return;
+      const p = pos(e);
+      if (p.d > 100) return;
+      // vicino al bordo prendo la lancetta lunga, verso il centro quella corta
+      drag = p.d > 58 ? 'm' : 'h';
+      svg.setPointerCapture?.(e.pointerId);
+      move(e, true);
+    });
+    svg.addEventListener('pointermove', e => { if (drag && !done) move(e, false); });
+    const up = () => { if (drag) Sound.play('tap'); drag = null; };
+    svg.addEventListener('pointerup', up);
+    svg.addEventListener('pointercancel', up);
+    w.querySelector('.clock-ok').onclick = () => {
+      if (done) return;
+      if (H % 12 === q.h % 12 && M === q.m) {
+        done = true; w.classList.add('ok'); h.ok();
+        return;
+      }
+      tries++;
+      const hint = M !== q.m ? 'Controlla la lancetta lunga blu: è quella dei minuti.' : 'Controlla la lancetta corta rossa: è quella delle ore.';
+      if (tries >= 2) {
+        done = true;
+        H = q.h; M = q.m; draw();
+        h.ko(`Ecco come si fa: ${q.answerText || ''}. ${hint}`);
+        setTimeout(() => h.ok(true), 2800);
+      } else h.ko(hint);
+    };
     box.append(w);
   },
 

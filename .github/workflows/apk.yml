@@ -31,7 +31,7 @@ jobs:
       - name: Chiave di firma
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
-        run: echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/quadernino.p12"
+        run: printf '%s' "$KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/quadernino.p12"
 
       - name: Costruisci l'APK
         env:

@@ -1,5 +1,5 @@
 // Quadernino – service worker: funziona anche senza internet
-const VERSION = 'quadernino-v3';
+const VERSION = 'quadernino-v4';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/style.css',
   './js/core.js', './js/engines.js', './js/app.js',

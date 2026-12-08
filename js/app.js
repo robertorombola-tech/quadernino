@@ -12,6 +12,9 @@ const CHEERS = ['Bravo!', 'Esatto!', 'Super!', 'Grande!', 'Perfetto!', 'Giusto!'
 
 /* giochi raccolti nella Sala giochi: [materia, argomento, n° gioco] */
 const HALL = [
+  ['matematica', 'orologio', 1],
+  ['italiano', 'caratteri', 7],
+  ['italiano', 'caratteri', 4],
   ['arte', 'puntini', 0],
   ['italiano', 'avoce', 0],
   ['arte', 'puntini', 1],
@@ -47,6 +50,50 @@ function starsHTML(n, max = 3) {
   let h = '<span class="stars" aria-label="' + n + ' stelle su ' + max + '">';
   for (let i = 0; i < max; i++) h += `<span class="${i < n ? 'on' : 'off'}">★</span>`;
   return h + '</span>';
+}
+
+/* ---------- impostazioni: scelta della voce e velocità ---------- */
+function voicePanel() {
+  const S = Store.d.settings;
+  const LANGS = [
+    ['it-IT', '🇮🇹 Voce italiana', 'Ciao! Sono la voce del tuo quaderno. Quanto fa tre per quattro?'],
+    ['en-GB', '🇬🇧 Voce inglese', 'Hello! The cat is under the table.'],
+  ];
+  const p = U.h(`<section class="panel"><h2>🗣️ La voce</h2>
+    <div class="vsel"></div>
+    <div class="toggle vrow"><span>Velocità<small>Più lenta aiuta a capire bene le parole</small></span>
+      <div class="seg">${[[.85, '🐢 Lenta'], [1, 'Normale'], [1.12, '🐇 Veloce']].map(([v, t]) => `<button class="tool" data-rate="${v}" aria-pressed="${(S.rate || 1) === v}">${t}</button>`).join('')}</div></div>
+    <p class="vnote">Per una voce più naturale:
+      <b>Android</b>: installa «Servizi di sintesi vocale di Google» e in Impostazioni › Accessibilità › Sintesi vocale scarica la voce italiana.
+      <b>iPhone e iPad</b>: Impostazioni › Accessibilità › Contenuti letti › Voci › Italiano: scarica una voce «Migliorata» o «Premium».
+      <b>Computer</b>: con Microsoft Edge ci sono le voci «Natural», le più realistiche.</p></section>`);
+  const fill = () => {
+    const box = p.querySelector('.vsel');
+    box.innerHTML = '';
+    LANGS.forEach(([lang, title, sample]) => {
+      const list = Voice.list(lang);
+      const k = Voice.key(lang);
+      const row = U.h(`<div class="toggle vrow"><span>${title}<small>${list.length ? list.length + ' voci su questo dispositivo' : 'Nessuna voce trovata per questa lingua'}</small></span>
+        <div class="vctl"><select aria-label="${title}"><option value="">✨ Automatica (la migliore)</option></select><button class="btn">▶ Prova</button></div></div>`);
+      const sel = row.querySelector('select');
+      list.forEach(v => { const o = document.createElement('option'); o.value = v.name; o.textContent = v.label; sel.append(o); });
+      sel.value = list.some(v => v.name === S[k]) ? S[k] : '';
+      sel.onchange = () => { S[k] = sel.value; Store.save(); Voice.speak(sample, lang); };
+      row.querySelector('.btn').onclick = () => Voice.speak(sample, lang);
+      box.append(row);
+    });
+  };
+  fill();
+  Voice.onchange = () => { if (p.isConnected) fill(); };
+  if (Voice.native && !Voice.list('it-IT').length) setTimeout(() => { if (p.isConnected) fill(); }, 1200);
+  p.querySelectorAll('[data-rate]').forEach(b => {
+    b.onclick = () => {
+      S.rate = +b.dataset.rate; Store.save();
+      p.querySelectorAll('[data-rate]').forEach(x => x.setAttribute('aria-pressed', x === b));
+      Voice.speak('Così va bene?', 'it-IT');
+    };
+  });
+  return p;
 }
 
 function setColor(c, soft) {
@@ -339,6 +386,7 @@ const Screens = {
   },
 
   /* ---------- impostazioni e area genitori ---------- */
+  /* (il pannello della voce è in voicePanel, qui sotto) */
   settings(app) {
     setColor('#2F6FEB');
     app.append(bar('⚙️ Impostazioni', '#/'));
@@ -370,7 +418,7 @@ const Screens = {
       Ask('Vuoi davvero cancellare tutte le stelle e gli adesivi? Non si può annullare.', 'Sì, cancella', 'No')
         .then(y => { if (y) { Store.reset(); App.route(); } });
     };
-    app.append(p1, p2, p3);
+    app.append(p1, voicePanel(), p2, p3);
   },
 };
 
