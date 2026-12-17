@@ -1,6 +1,6 @@
 # Quadernino · 2ª elementare
 
-Un'app per imparare il programma di seconda elementare giocando: italiano, matematica, scienze, storia, geografia, inglese, coding e arte. Ci sono quiz, memory, palloncini, dettati grafici, regoli, abaco, cornicette, unisci i puntini, disegni da colorare e giochi da fare a voce.
+Un'app per imparare il programma di seconda elementare giocando: italiano, matematica, scienze, storia, geografia, inglese, coding, logica e arte. Ci sono quiz, matrici e rompicapi, sudoku, memory, palloncini, dettati grafici, regoli, abaco, cornicette, unisci i puntini, disegni da colorare e giochi da fare a voce.
 
 ## Usarla
 

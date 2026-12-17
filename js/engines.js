@@ -103,6 +103,9 @@ Engines.quiz = function (root, questions, api) {
       bl.classList.add('filled');
       if (bl.textContent.endsWith("'")) bl.classList.add('apo');
     }
+    // nei giochi di logica la figura giusta va a riempire la casella con il «?»
+    const buco = root.querySelector('.qhole');
+    if (buco && q.options) { buco.innerHTML = labelOf(q.options.find(o => String(valOf(o)) === String(q.answer))); buco.classList.add('pieno'); }
     api.progress((i + 1) / questions.length);
     if (!silent) { Sound.play('ok'); api.cheer(); }
     if (q.sayOnOk) Voice.speak(q.sayOnOk, q.lang || 'it-IT');

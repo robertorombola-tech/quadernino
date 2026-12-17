@@ -1,5 +1,5 @@
-﻿// Quadernino – service worker: funziona anche senza internet
-const VERSION = 'quadernino-v6';
+// Quadernino – service worker: funziona anche senza internet
+const VERSION = 'quadernino-v7';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/style.css',
   './fonts/fonts.css', './fonts/Andika-400.woff2', './fonts/Andika-700.woff2', './fonts/Grandstander-700.woff2',
@@ -7,7 +7,7 @@ const SHELL = [
   './js/avvio.js', './js/core.js', './js/engines.js', './js/app.js',
   './js/content/italiano.js', './js/content/matematica.js', './js/content/scienze.js',
   './js/content/storia.js', './js/content/geografia.js', './js/content/inglese.js',
-  './js/content/coding.js', './js/content/arte.js',
+  './js/content/coding.js', './js/content/logica.js', './js/content/arte.js',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'
 ];
 
